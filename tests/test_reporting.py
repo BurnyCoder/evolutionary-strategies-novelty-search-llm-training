@@ -210,3 +210,40 @@ def test_recovery_report_discloses_expired_attempt(tmp_path):
     assert "that attempt remains incomplete" in report_text
     assert "preregistration-recovery.md" in report_text
     assert (output / "reports/experiment-continuation-interrupted.md").exists()
+
+
+def test_dose_divergence_and_answer_forms_are_generated_from_records(tmp_path):
+    """The 2026-12-05 audit text derives only from recorded coefficients and graded rows."""
+    from novelty_es.reporting import dynamics_description, outcome_description, paper_title, template_description
+
+    config = json.loads(open("configs/pilot.json", encoding="utf-8").read())
+    config["bootstrap_replicates"] = 50
+    experiment = {"config": config, "dataset_manifest": {"splits": {"test": {"count": 2}, "hard": {"count": 1}}}}
+    atomic_json(tmp_path / "experiment.json", experiment)
+    graded = [
+        {"problem_id": "test-0", "numbers": [10, 3, 2], "target": 5, "correct": True, "valid": True, "reward": 1.0,
+         "structure": "(- (- 10 3) 2)", "response": "<answer>10-3-2</answer>", "truncated": False, "generated_tokens": 5},
+        {"problem_id": "test-1", "numbers": [4, 5, 6], "target": 120, "correct": False, "valid": True, "reward": 0.1,
+         "structure": "(- (- 4 5) 6)", "response": "<answer>4-5-6</answer>", "truncated": False, "generated_tokens": 5},
+    ]
+    metrics = {
+        "main": [{"responses": 2, "generated_tokens": 4, "truncated": 0, "candidate_quality": [0.0, 1.0],
+                  "candidate_novelty": [0.0, 0.0625], "candidate_weights": [-1.0, 1.0625]}],
+        "reward_only": [{"responses": 2, "generated_tokens": 4, "truncated": 0, "candidate_quality": [0.0, 1.0],
+                         "candidate_novelty": [0.0, 0.0], "candidate_weights": [-1.0, 1.0]}],
+    }
+    weaker = [{**graded[0], "correct": False, "valid": False, "reward": 0.0, "structure": "", "truncated": True}, graded[1]]
+    for name in ("original", "main", "reward_only"):
+        rows = weaker if name == "original" else graded
+        atomic_json(tmp_path / name / "evaluation.json", {"training_complete": True, "seconds": 1.0, "sets": {"test": rows}})
+        if name in metrics:
+            atomic_json(tmp_path / name / "metrics.json", metrics[name])
+    summary = summarize(tmp_path)
+    assert summary["arm_divergence"]["first_differing_generation"] == 1
+    assert summary["methods"]["main"]["training_observations"]["treatment_strength"]["max_bonus"] == pytest.approx(0.0625)
+    assert summary["methods"]["reward_only"]["training_observations"]["treatment_strength"]["max_bonus"] == 0.0
+    assert "Post-hoc dose check" in dynamics_description(summary)
+    forms = template_description(summary)
+    assert "1 of 1 correct main answers" in forms and "1 of 1 legal but wrong" in forms
+    assert "cannot settle whether novelty helps" in outcome_description(summary)
+    assert paper_title(summary).endswith("Seed-Zero Pilot")
