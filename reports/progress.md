@@ -40,3 +40,5 @@ The replay sentence also now names the intermediate checkpoints it matched. Both
 Intentional deviations from the plan text:
 - The figure file is `dynamics.png`, not `divergence.png`: one figure shows both the dose and the divergence.
 - `audit_reporting.DATE` stays 2026-11-26, and the evidence-gap wording in `verification.py` was kept because it is still accurate.
+
+Published: [pull request 31](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/pull/31) was merged after CI passed. The [Hub receipt](reviews/publication-2026-12-06.json) records six documentation-only commits that add `corrections/2026-12-06/`, with matching remote hashes and every predecessor file unchanged. The [deployment receipt](reviews/deployment-2026-12-06.json) shows that both served dashboards match the merge commit byte for byte. As on 2026-12-05, the push-triggered Pages deploy failed transiently and a fresh dispatch of the same commit succeeded. The local citation check found no missing link.
