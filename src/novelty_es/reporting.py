@@ -29,6 +29,7 @@ from .analysis import (
     paired_bootstrap,
     pass_at_k,
     subtraction_solvable,
+    subtraction_template_dominates,
     template_composition,
     treatment_strength,
 )
@@ -817,7 +818,7 @@ def plot_dynamics(summary: dict, output: Path) -> None:
                      label="per-generation cosine")
         axes[1].axhline(divergence["cumulative_cosine"], color="#bc681e", linestyle="--",
                         label=f"cumulative displacement cosine {divergence['cumulative_cosine']:.2f}")
-        axes[1].legend(fontsize=10, loc="lower left")
+        axes[1].legend(fontsize=10, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2, frameon=False)
         axes[1].set(ylim=(min(0.0, np.nanmin([c for c in cosines if c is not None])), 1.05))
     axes[1].set(xlabel="Generation", ylabel="cos(W_main, W_control)", title="Shared-seed update direction similarity")
     for axis in axes:
@@ -829,35 +830,42 @@ def plot_dynamics(summary: dict, output: Path) -> None:
 
 
 def plot_architecture(output: Path) -> None:
-    """Draw the executed pipeline as an ML-paper-style block diagram (stages from training.py/optimizer.py)."""
+    """Draw the executed pipeline as an ML-paper-style block diagram (stages from training.py/optimizer.py).
+
+    Arrows are anchored to the boxes' patches, so Matplotlib clips them at box edges (patchA/patchB in
+    https://matplotlib.org/stable/users/explain/text/annotations.html ). The grid keeps every arrow off other boxes.
+    """
+    columns, rows = (0.08, 0.29, 0.50, 0.72, 0.92), (0.86, 0.52, 0.16)
     boxes = {
-        "data": (0.10, 0.85, "Synthetic Countdown splits\n(disjoint number multisets)"),
-        "prompts": (0.10, 0.60, "Shared prompts per generation\n32 rotating + 16 fixed probes"),
-        "master": (0.10, 0.30, "FP32 master weights θ\n(Qwen2.5-0.5B-Instruct)"),
-        "noise": (0.37, 0.30, "30 seeded Gaussian candidates\nθ + σ·ε_i, σ = 0.001"),
-        "generate": (0.37, 0.60, "BF16 greedy generation\n≤128 new tokens"),
-        "grade": (0.64, 0.85, "Exact AST grader\nreward 1 / 0.1 / 0"),
-        "z": (0.90, 0.85, "Population z-score\nZ_i of mean reward"),
-        "embed": (0.64, 0.60, "MiniLM embeddings\nof probe answers"),
-        "novelty": (0.64, 0.30, "Correct-only nearest-neighbour\nnovelty N_i (memory 6/probe)"),
-        "weights": (0.90, 0.55, "W_i = Z_i + γN_i (main)\nW_i = Z_i (reward-only)"),
-        "update": (0.90, 0.25, "θ ← θ + (α/N) Σ W_i ε_i\nα = 5e-4, N = 30"),
-        "eval": (0.37, 0.07, "Final checkpoint → held-out greedy accuracy,\npass@k, paired bootstrap → reports"),
+        "data": (0, 0, "Synthetic Countdown splits\n(disjoint number multisets)"),
+        "prompts": (1, 0, "Shared prompts per generation\n32 rotating + 16 fixed probes"),
+        "generate": (2, 0, "BF16 greedy generation\n≤128 new tokens"),
+        "grade": (3, 0, "Exact AST grader\nreward 1 / 0.1 / 0"),
+        "z": (4, 0, "Population z-score\nZ_i of mean reward"),
+        "noise": (1, 1, "30 seeded Gaussian candidates\nθ + σ·ε_i, σ = 0.001"),
+        "embed": (2, 1, "MiniLM embeddings\nof probe answers"),
+        "novelty": (3, 1, "Correct-only nearest-\nneighbour novelty N_i\n(memory 6 per probe)"),
+        "weights": (4, 1, "W_i = Z_i + γN_i (main)\nW_i = Z_i (reward-only)"),
+        "eval": (0, 2, "Final θ → held-out greedy\naccuracy, pass@k,\npaired bootstrap"),
+        "master": (1, 2, "FP32 master weights θ\n(Qwen2.5-0.5B-Instruct)"),
+        "update": (4, 2, "θ ← θ + (α/N) Σ W_i ε_i\nα = 5e-4, N = 30"),
     }
-    arrows = [("data", "prompts"), ("prompts", "generate"), ("master", "noise"), ("noise", "generate"), ("generate", "grade"),
-              ("grade", "z"), ("generate", "embed"), ("grade", "novelty"), ("embed", "novelty"), ("z", "weights"),
-              ("novelty", "weights"), ("weights", "update"), ("update", "master"), ("master", "eval")]
-    fig, axis = plt.subplots(figsize=(12, 5.2))
+    arrows = [("data", "prompts"), ("prompts", "generate"), ("generate", "grade"), ("grade", "z"), ("noise", "generate"),
+              ("generate", "embed"), ("embed", "novelty"), ("grade", "novelty"), ("z", "weights"), ("novelty", "weights"),
+              ("weights", "update"), ("update", "master"), ("master", "noise"), ("master", "eval")]
+    fig, axis = plt.subplots(figsize=(13, 5.4))
     axis.set_axis_off()
-    for x, y, label in boxes.values():
-        axis.text(x, y, label, ha="center", va="center", fontsize=9.5, transform=axis.transAxes,
-                  bbox={"boxstyle": "round,pad=0.45", "facecolor": "#e8f1fa", "edgecolor": "#185b96"})
+    texts = {key: axis.text(columns[column], rows[row], label, ha="center", va="center", fontsize=9.5, transform=axis.transAxes,
+                            bbox={"boxstyle": "round,pad=0.45", "facecolor": "#e8f1fa", "edgecolor": "#185b96"})
+             for key, (column, row, label) in boxes.items()}
     for start, end in arrows:
-        (x0, y0, _), (x1, y1, _) = boxes[start], boxes[end]
-        axis.annotate("", xy=(x1, y1), xytext=(x0, y0), xycoords="axes fraction",
-                      arrowprops={"arrowstyle": "-|>", "color": "#4b5563", "shrinkA": 32, "shrinkB": 32,
-                                  "connectionstyle": "arc3,rad=0.08" if (start, end) == ("update", "master") else "arc3"})
-    axis.set_title("Full-weight ES with correctness-gated response novelty (one generation; repeated G times)", fontsize=12)
+        axis.annotate("", xy=(0.5, 0.5), xycoords=texts[end], xytext=(0.5, 0.5), textcoords=texts[start],
+                      arrowprops={"arrowstyle": "-|>", "color": "#4b5563", "shrinkA": 3, "shrinkB": 3,
+                                  "patchA": texts[start].get_bbox_patch(), "patchB": texts[end].get_bbox_patch()})
+    axis.text((columns[1] + columns[4]) / 2, rows[2] + 0.05, "next generation", ha="center", fontsize=9, style="italic",
+              color="#4b5563", transform=axis.transAxes)
+    axis.set_title("Full-weight ES with correctness-gated response novelty (one generation, repeated until the frozen budget)",
+                   fontsize=12)
     fig.savefig(output / "architecture.png", dpi=160, bbox_inches="tight")
     plt.close(fig)
 
@@ -1122,8 +1130,11 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
         "The applied novelty term was small relative to the task z-scores (see the dose check), so the experiment weakly tests novelty "
         "at this coefficient and probe averaging; it says little about a materially weighted bonus. "
         "Deterministic trajectory divergence after a small perturbation dominates the arm difference and is unestimated without more seed pairs "
-        "or a placebo-perturbation control. Both trained arms concentrate on subtraction-only answers, a template that also earns the 0.1 legality credit. "
-        "Generation-zero tensors and the complete historical embedding/archive trajectory were not retained. "
+        "or a placebo-perturbation control. "
+        + ("Both trained arms concentrate on subtraction-only answers, a template that also earns the 0.1 legality credit. "
+           if subtraction_template_dominates(summary) else
+           "Fewer than half of either trained arm's correct answers are subtraction-only at this stage (see the answer-form check). ")
+        + "Generation-zero tensors and the complete historical embedding/archive trajectory were not retained. "
         + ("The optimizer replay infers initialization from end states; it does not restore the embedding/archive history. "
            if replay_description() else
            "Historical initialization audits cannot replace these missing inputs for independent recomputation. ")
@@ -1204,8 +1215,8 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
          "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/independent-corrections-2026-11-12.md"),
         ("Qwen generation defaults", QWEN),
         ("Exact matched-pair sensitivity analysis", "https://pmc.ncbi.nlm.nih.gov/articles/PMC9447366/"),
-        ("High-dimensional norm concentration (Vershynin, Thm. 3.1.1)",
-         "https://www.math.uci.edu/~rvershyn/papers/HDP-book/HDP-book.pdf"),
+        ("High-dimensional norm concentration and near-orthogonality (Vershynin, 1st ed., Thm. 3.1.1, Remark 3.2.5)",
+         "https://www.math.uci.edu/~rvershyn/papers/HDP-book/HDP-1.pdf"),
         ("Independent review, 2026-12-05", NEURIPS_REVIEW_URL),
         ("Immutable raw responses, configurations and logs", evidence_url),
         (

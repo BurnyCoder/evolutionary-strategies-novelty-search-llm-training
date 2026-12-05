@@ -58,3 +58,6 @@ def test_review_is_generated_from_records_or_skipped(tmp_path, monkeypatch):
     assert "0.18%" in text and "0.9161" in text and "2 of 2" in text and "not supported" in text
     assert "Overall: 2 (Reject)" in text and "Hoenig & Heisey" in text
     assert "Every rebuilt coefficient equals the recorded value exactly." in text
+    assert "In the pilot study most correct answers of both trained arms are subtraction-only" in text
+    assert "token cap more often" not in text  # equal truncation counts in the fixture, so no brevity claim
+    assert "supplies between 5% and 5% of each model's reward on the primary sets, and it differs" in text

@@ -143,6 +143,12 @@ def z_scores(quality: np.ndarray) -> np.ndarray:
     return ((quality - quality.mean()) / (quality.std() + 1e-8)).astype(np.float32)
 
 
+# Phases whose prompts reach a perturbed candidate (training.py calibrate() and the training loop).
+# "calibration_validation" only times generation from the unperturbed master after the synthetic
+# calibration update is saved, so it is counted separately as evaluation, not exposure.
+TRAINING_PHASES = {"train", "calibration_warmup", "calibration"}
+
+
 def training_records(events: Path, train: dict, held_out: dict) -> tuple[dict, dict]:
     """Collect committed training rewards and count any held-out prompt in a training phase."""
     rewards, exposure = {}, Counter()
@@ -153,10 +159,16 @@ def training_records(events: Path, train: dict, held_out: dict) -> tuple[dict, d
             event = json.loads(line)
             if event.get("event") == "prompt":
                 problem = event["problem_id"]
+                if event.get("phase") not in TRAINING_PHASES:
+                    exposure[f"evaluation_prompts_{event.get('phase')}"] += 1
+                    continue
+                # The multiset comes from the prompt text itself, so it does not depend on the problem ID.
+                listed = re.search(r"\[([0-9, ]+)\]", event.get("prompt", ""))
+                numbers = tuple(sorted(int(n) for n in listed[1].split(","))) if listed else ()
                 exposure["prompts"] += 1
                 exposure["held_out_ids"] += problem in held_out
-                exposure["held_out_multisets"] += tuple(sorted(event.get("numbers") or train.get(problem, {}).get("numbers", []))) in held_out.get("_multisets", set())
-                exposure["unknown_or_mismatched"] += problem not in train
+                exposure["held_out_multisets"] += numbers in held_out.get("_multisets", set())
+                exposure["unknown_or_mismatched"] += problem not in train or not listed
             elif event.get("event") == "response" and event.get("phase") == "train":
                 key = (event["condition"], event["generation"], event["candidate"], event["offset"], event["problem_id"])
                 row = train[event["problem_id"]]
@@ -210,7 +222,7 @@ def main() -> None:
     }
     train = {row["id"]: row for row in splits["train"]}
     held_out = {row["id"]: True for split in ("validation", "test", "hard", "fresh") for row in splits[split]}
-    held_out["_multisets"] = {key for split in ("test", "hard", "fresh") for key in multisets[split]}
+    held_out["_multisets"] = {key for split in ("validation", "test", "hard", "fresh") for key in multisets[split]}
     result = {"checked_at": datetime.now(timezone.utc).isoformat(), "imports_novelty_es": False, "data": disjoint, "studies": {}}
     for study, directory, primary in (("pilot", args.pilot_dir, "test"), ("continuation", args.continuation_dir, "fresh")):
         config = json.loads((directory / "experiment.json").read_text(encoding="utf-8"))["config"]

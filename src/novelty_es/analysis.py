@@ -98,8 +98,8 @@ def treatment_strength(generations: list[dict], coefficient: float) -> dict:
 
     The update is alpha/N * sum_i W_i eps_i with independent Gaussian eps_i over
     d ~ 5e8 parameters. Such vectors are nearly orthogonal, with squared norms
-    concentrating at d (Vershynin, High-Dimensional Probability, Thm. 3.1.1:
-    https://www.math.uci.edu/~rvershyn/papers/HDP-book/HDP-book.pdf), so the
+    concentrating at d (Vershynin, High-Dimensional Probability, 1st ed., Thm. 3.1.1 and Remark 3.2.5:
+    https://www.math.uci.edu/~rvershyn/papers/HDP-book/HDP-1.pdf), so the
     coefficient-space norms and cosines below approximate parameter-space ones.
     This is a descriptive, post-hoc decomposition, not a counterfactual replay.
     """
@@ -195,6 +195,17 @@ def subtraction_solvable(numbers: list[int], target: int) -> bool:
 
     return reachable(tuple(numbers))
 
+
+
+def subtraction_template_dominates(summary: dict) -> bool:
+    """True when most correct primary-split answers of both trained arms are subtraction-only.
+
+    Post hoc (2026-12-05 audit). It keeps generated prose study-specific: the template is
+    absent at the pilot's generation 19 but dominates the generation-100 continuation.
+    """
+    split = summary.get("primary_split", "test")
+    arms = [summary["methods"].get(name, {}).get("templates", {}).get(split) for name in ("main", "reward_only")]
+    return all(t and t["correct"] and 2 * t["correct_subtraction_only"] > t["correct"] for t in arms)
 
 def template_composition(rows: list[dict]) -> dict:
     """Describe how greedy answers earn reward: subtraction-only templates and legality credit.

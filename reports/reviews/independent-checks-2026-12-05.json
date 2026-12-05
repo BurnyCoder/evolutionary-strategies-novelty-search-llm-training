@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-05T18:36:11.608253+00:00",
+  "checked_at": "2026-12-05T19:07:04.709801+00:00",
   "imports_novelty_es": false,
   "data": {
     "duplicates_within_split": {
@@ -134,10 +134,11 @@
       },
       "matches_recorded_pass_at_k": true,
       "training_exposure": {
-        "prompts": 54944,
-        "held_out_ids": 64,
+        "prompts": 54880,
+        "held_out_ids": 0,
         "held_out_multisets": 0,
-        "unknown_or_mismatched": 64
+        "unknown_or_mismatched": 0,
+        "evaluation_prompts_calibration_validation": 64
       },
       "coefficients": {
         "main": {

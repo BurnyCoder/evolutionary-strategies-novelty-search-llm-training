@@ -10,6 +10,8 @@ https://neurips.cc/Conferences/2025/ReviewerGuidelines . Earlier audits are trea
 import json
 from pathlib import Path
 
+from .analysis import subtraction_template_dominates
+
 DATE = "2026-12-05"
 REVIEW = Path(f"reports/reviews/neurips-review-{DATE}.md")
 RECORDS = {name: Path(f"reports/reviews/{name}-{DATE}.json")
@@ -62,7 +64,7 @@ def _replay_section(replay: dict) -> list[str]:
         *_table(["Negative control", "Replayed stream", "Generation", "Matched", "Differing elements", "Scope"], controls),
         "Both arms share perturbation seeds, so the coefficient-space cosine should approximate the parameter-space cosine of the "
         "two displacements from θ₀, and ‖Δθ‖ should approximate (α/N)·√d·‖W‖ because independent Gaussian directions in "
-        "d ≈ 5·10⁸ dimensions are nearly orthogonal ([Vershynin, Thm. 3.1.1](https://www.math.uci.edu/~rvershyn/papers/HDP-book/HDP-book.pdf)). "
+        "d ≈ 5·10⁸ dimensions are nearly orthogonal ([Vershynin, *High-Dimensional Probability*, 1st ed., Thm. 3.1.1 and Remark 3.2.5](https://www.math.uci.edu/~rvershyn/papers/HDP-book/HDP-1.pdf)). "
         "Measured on the saved masters:",
         "",
         *_table(["Study", "Generations", "Parameter-space cosine", "Coefficient-space cosine", "‖Δθ‖ / predicted (main / control)"], geometry),
@@ -74,7 +76,7 @@ def _replay_section(replay: dict) -> list[str]:
 
 
 def _independent_section(checks: dict) -> list[str]:
-    rows, training = [], []
+    rows, training, notes = [], [], []
     for study, s in checks["studies"].items():
         p, b = s["paired"], s["paired"]["bootstrap"]
         mismatches = sum(g["mismatches"] for g in s["grading"].values())
@@ -90,6 +92,10 @@ def _independent_section(checks: dict) -> list[str]:
             training.append([study, arm, str(c["generations"]), f"{c['responses']:,}", str(c["regrade_mismatches"]),
                              f"{c['max_quality_error']:.2e}", f"{c['max_weight_error']:.2e}",
                              f"{exposure['held_out_ids']} / {exposure['held_out_multisets']} of {exposure['prompts']:,}"])
+        evaluated = {key.removeprefix("evaluation_prompts_"): count for key, count in exposure.items()
+                     if key.startswith("evaluation_prompts_")}
+        if evaluated:
+            notes.append(f"{study}: " + ", ".join(f"{count:,} {phase} prompts" for phase, count in sorted(evaluated.items())))
     largest = max(c["max_weight_error"] for s in checks["studies"].values() for c in s["coefficients"].values())
     rounding = (f"The largest nonzero coefficient error, {largest:.2e}, is at the scale of float64 rounding: the independent script "
                 "sums the population in a different order, so a quality exactly at the population mean can leave a residue instead of "
@@ -114,6 +120,9 @@ def _independent_section(checks: dict) -> list[str]:
                  "Max coefficient error", "Held-out IDs / multisets in training prompts"], training),
         rounding,
         "",
+        *([f"Evaluation-only prompts outside training ({'; '.join(notes)}) score the unperturbed master; no update uses "
+           "their rewards. Calibration validation runs after the synthetic calibration update has been saved "
+           "([`training.py`](../../src/novelty_es/training.py), `calibrate`).", ""] if notes else []),
         f"Problem multisets shared between splits: {sum(shared.values())} across {len(shared)} split pairs; duplicates within splits: "
         f"{sum(duplicates.values())}.",
         "",
@@ -172,10 +181,42 @@ def _template_section(summaries: dict) -> list[str]:
         *_table(["Study / set", "Model", "Correct answers, subtraction-only", "Legal misses, subtraction-only",
                  "Accuracy, subtraction-solvable", "Accuracy, other problems", "Subtraction-solvable problems",
                  "Legality share of reward", "Truncated at token cap", "Untagged legal answers"], rows),
-        "Training mostly taught both arms a short subtraction-only answer template. Gains over the original model mix this format "
-        "and brevity change with arithmetic, and are concentrated on problems a subtraction-only template can solve.",
+        _template_findings(summaries),
         "",
     ]
+
+
+def _template_findings(summaries: dict) -> str:
+    """Study-specific answer-form conclusions, decided from the recorded counts rather than written in advance."""
+    sentences, capped = [], []
+    for study, summary in summaries.items():
+        split = summary.get("primary_split", "test")
+        templates = {name: method.get("templates", {}).get(split) for name, method in summary["methods"].items()}
+        if not all(templates.get(name) for name in ("original", "main", "reward_only")):
+            continue
+        trained = [templates[name] for name in ("main", "reward_only")]
+        if subtraction_template_dominates(summary):
+            concentrated = all(t["accuracy_subtraction_solvable"] > t["accuracy_not_subtraction_solvable"] for t in trained)
+            sentences.append(f"In the {study} study most correct answers of both trained arms are subtraction-only"
+                             + (", and accuracy is concentrated on problems that a subtraction-only tree can solve." if concentrated else "."))
+        else:
+            sentences.append(f"In the {study} study fewer than half of either trained arm's correct answers are subtraction-only.")
+        capped.append(all(templates["original"]["truncated"] > t["truncated"] for t in trained))
+    if capped and all(capped):
+        sentences.append(("In every study the" if len(capped) > 1 else "The") + " original model reaches the token cap more often than "
+                         "either trained arm, so gains over it mix format and brevity with arithmetic.")
+    return " ".join(sentences)
+
+
+def _legality_phrase(summaries: dict) -> str:
+    """How much of each model's primary-set reward came from the 0.1 legality credit, from the answer-form records."""
+    shares = [method["templates"][summary.get("primary_split", "test")]["legality_reward_share"]
+              for summary in summaries.values() for method in summary["methods"].values()
+              if method.get("templates", {}).get(summary.get("primary_split", "test"))]
+    if not shares:
+        return "part of the reward"
+    return (f"between {_pct(min(shares), 0)} and {_pct(max(shares), 0)} of each model's reward on the primary sets"
+            + (", more than half in every case" if min(shares) > 0.5 else ""))
 
 
 def _reward_section(differences: dict) -> list[str]:
@@ -241,9 +282,7 @@ TEXT = {
         "intervention. A null at this dose says little about a materially weighted novelty term.",
         "**One seed pair.** Problem-bootstrap intervals are conditional on the training seed. The arms' trajectories decorrelate, so "
         "seed-to-seed variability may dominate any directed effect; it is unmeasured.",
-        "**Answer-form shift.** Both arms converge to subtraction-only templates. Accuracy gains over the original model mix format, "
-        "brevity (the original often hits the 128-token cap) and arithmetic, and do not extend to problems without a subtraction-only solution.",
-        "**Reward design.** The 0.1 legality credit supplies most of the reward and differs from ES at Scale's format-based shaping "
+        "**Reward design.** The 0.1 legality credit supplies {legality}, and it differs from ES at Scale's format-based shaping "
         "(table above); conclusions do not transfer to the published Countdown setup.",
         "**Missing controls and ablations.** No placebo or shuffled-novelty arm, no γ sweep or per-probe bonus, no no-legality-credit "
         "ablation, and no stronger untrained baseline (longer budget, reasoning prompt).",
@@ -252,7 +291,7 @@ TEXT = {
     "hacking": (
         "No verifier exploit was found: the independent grader agrees with every stored reward (tables above), the stricter "
         "delimiter reading changes no correct primary answer, and expressions are parsed, never executed. The subtraction-only "
-        "template is a narrow strategy rewarded by the intended 0.1 legality credit, i.e. reward shaping steering behavior rather "
+        "template in the answer-form table is a narrow strategy rewarded by the intended 0.1 legality credit, i.e. reward shaping steering behavior rather "
         "than a broken checker. No held-out problem appears in a training prompt, and splits share no problem multisets."
     ),
     "statistics": [
@@ -327,7 +366,8 @@ def write_neurips_review(output_root: Path) -> Path | None:
         *bullets(TEXT["strengths"]),
         "## Weaknesses",
         "",
-        *bullets(TEXT["weaknesses"]),
+        *bullets([*TEXT["weaknesses"][:2], "**Answer-form shift.** " + _template_findings(summaries),
+                  *(item.format(legality=_legality_phrase(summaries)) for item in TEXT["weaknesses"][2:])]),
         "## Questions",
         "",
         *bullets(TEXT["questions"]),

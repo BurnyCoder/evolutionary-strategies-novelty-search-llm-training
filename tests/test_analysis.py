@@ -10,6 +10,7 @@ from novelty_es.analysis import (
     pass_at_k,
     subtraction_only,
     subtraction_solvable,
+    subtraction_template_dominates,
     template_composition,
     treatment_strength,
 )
@@ -134,3 +135,15 @@ def test_template_composition_counts_correct_and_legal_wrong_forms():
     assert result["subtraction_solvable_problems"] == 1
     assert result["accuracy_subtraction_solvable"] == 1.0
     assert result["accuracy_not_subtraction_solvable"] == pytest.approx(1 / 3)
+
+
+def test_subtraction_template_dominance_requires_a_majority_in_both_arms():
+    def summary(main, control):
+        def method(counts):
+            return {"templates": {"fresh": {"correct": counts[0], "correct_subtraction_only": counts[1]}}}
+        return {"primary_split": "fresh", "methods": {"main": method(main), "reward_only": method(control)}}
+    assert subtraction_template_dominates(summary((151, 144), (158, 150)))
+    assert not subtraction_template_dominates(summary((23, 1), (23, 1)))
+    assert not subtraction_template_dominates(summary((10, 6), (10, 5)))  # exactly half is not a majority
+    assert not subtraction_template_dominates(summary((0, 0), (10, 9)))
+    assert not subtraction_template_dominates({"primary_split": "test", "methods": {}})
