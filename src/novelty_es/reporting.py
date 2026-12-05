@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import shutil
 import time
 from collections import defaultdict
@@ -22,11 +23,41 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
-from .analysis import novelty_intervention, paired_bootstrap, pass_at_k
+from .analysis import (
+    arm_divergence,
+    novelty_intervention,
+    paired_bootstrap,
+    pass_at_k,
+    subtraction_solvable,
+    subtraction_template_dominates,
+    template_composition,
+    treatment_strength,
+)
 from .audit_reporting import QWEN, REVIEW_URL, audit_description
 from .dashboard import dashboard_state, read_json
 from .runtime import atomic_json
 from .verification import export_description, separate_output
+
+REPOSITORY = "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training"
+NEURIPS_REVIEW_URL = f"{REPOSITORY}/blob/main/reports/reviews/neurips-review-2026-12-05.md"
+REPLAY_EVIDENCE = Path("reports/reviews/optimizer-replay-2026-12-05.json")
+AFFILIATION = "Hypercurious Lab · burian.lib@gmail.com"
+
+
+def report_date() -> datetime:
+    """Honour SOURCE_DATE_EPOCH so regenerated releases carry a stable, explicit date.
+
+    Convention: https://reproducible-builds.org/docs/source-date-epoch/ .
+    """
+    epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    return datetime.fromtimestamp(int(epoch), timezone.utc) if epoch else datetime.now(timezone.utc)
+
+
+def _templates(evaluation: dict, splits: tuple[str, ...]) -> dict:
+    """Answer-form composition for complete greedy splits whose rows carry the graded fields."""
+    needed = {"numbers", "target", "correct", "valid", "reward", "structure", "response", "truncated"}
+    return {split: template_composition(rows) for split in splits
+            if (rows := evaluation["sets"].get(split)) and all(needed <= row.keys() for row in rows)}
 
 
 def logged_generation_work(path: Path) -> list[dict]:
@@ -111,14 +142,14 @@ def summarize(directory: Path, *, include_historical_assertions: bool = True) ->
         "historical_audit_fields": "initializations, recovery_audit and restart_replay_audit preserve older assertions; see the independent correction evidence for current checks.",
         "novelty_weight": config["novelty_weight"],
         "finding": "No completed paired primary endpoint is available.",
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": report_date().isoformat(),
         "interval_scope": "Problem uncertainty conditional on one training seed; excludes seed variability.",
         "interval_caveat": (
             "Percentile bootstrap intervals can collapse at observed boundaries or when paired outcomes are identical. "
             "A zero-width interval does not prove zero population error or equivalence on unseen problems."
         ),
     }
-    evaluations = {}
+    evaluations, trajectories = {}, {}
     for condition in ("original", "main", "reward_only"):
         training = experiment.get("conditions", {}).get(condition, {})
         evaluation = read_json(directory / condition / "evaluation.json", {
@@ -172,19 +203,24 @@ def summarize(directory: Path, *, include_historical_assertions: bool = True) ->
             and sampled["complete_problems"] == sampled["expected"]
         )
         method["training"] = training
+        method["templates"] = _templates(evaluation, (primary_split, "test") if primary_split != "test" else ("test",))
         generations = read_json(directory / condition / "metrics.json", [])
+        trajectories[condition] = generations
+        coefficient = config["novelty_weight"] if condition == "main" else 0.0
         method["training_observations"] = {
             "responses": sum(row["responses"] for row in generations),
             "generated_tokens": sum(row["generated_tokens"] for row in generations),
             "truncated": sum(row["truncated"] for row in generations),
-            "weight_diagnostic": novelty_intervention(generations, config["novelty_weight"] if condition == "main" else 0.0),
+            "weight_diagnostic": novelty_intervention(generations, coefficient),
+            "treatment_strength": treatment_strength(generations, coefficient),
         }
         start_generation = experiment.get("continuation", {}).get("parent_generation", 0)
         added = generations[start_generation:]
         method["added_training_observations"] = {
             "generations": len(added),
             **{key: sum(row[key] for row in added) for key in ("responses", "generated_tokens", "truncated")},
-            "weight_diagnostic": novelty_intervention(added, config["novelty_weight"] if condition == "main" else 0.0),
+            "weight_diagnostic": novelty_intervention(added, coefficient),
+            "treatment_strength": treatment_strength(added, coefficient),
         }
         phase = experiment.get("phases", {}).get(condition, {})
         method["training_seconds"] = phase.get("finished_at", time.time()) - phase["started_at"] if phase else 0.0
@@ -234,6 +270,12 @@ def summarize(directory: Path, *, include_historical_assertions: bool = True) ->
                 " Adding novelty changed no main-condition update coefficients on the recorded populations; "
                 "this pilot did not exercise an active novelty intervention."
             )
+    # Post-hoc 2026-12-05 audit: shared seeds make coefficient geometry comparable across arms.
+    main_rows, control_rows = trajectories.get("main", []), trajectories.get("reward_only", [])
+    summary["arm_divergence"] = (
+        arm_divergence(main_rows, control_rows, config["novelty_weight"])
+        if main_rows and len(main_rows) == len(control_rows) else None
+    )
     # These comparisons were planned against the original model, but remain secondary.
     if summary["methods"]["original"][primary_split]["complete"]:
         for condition in ("main", "reward_only"):
@@ -260,19 +302,33 @@ def summarize(directory: Path, *, include_historical_assertions: bool = True) ->
 
 def longitudinal_summary(directory: Path, evaluations: dict, summary: dict, config: dict) -> dict:
     """Pair four outcomes per fresh problem for the registered change contrast."""
-    result = {"parents": {}, "changes": {}, "difference_in_differences": None, "old_test_difference": None}
+    result = {"parents": {}, "changes": {}, "difference_in_differences": None, "old_test_difference": None,
+              "subtraction_subsets": {}}
     parents, gains = {}, {}
     for name in ("main", "reward_only"):
         parent = read_json(directory / f"parent_{name}/evaluation.json", {"sets": {}})
         rows = parent["sets"].get("fresh", [])
         expected = summary["methods"][name]["fresh"]["expected"]
         result["parents"][name] = _split_summary(rows, expected, config["bootstrap_replicates"])
+        result["parents"][name]["templates"] = _templates(parent, ("fresh",))
         parents[name] = parent
         if summary["primary"] and result["parents"][name]["complete"]:
             result["changes"][name] = _paired_evaluations(evaluations[name], parent, config["bootstrap_replicates"], "fresh")
             before = {row["problem_id"]: int(row["correct"]) for row in rows}
             after = {row["problem_id"]: int(row["correct"]) for row in evaluations[name]["sets"]["fresh"]}
             gains[name] = {key: after[key] - before[key] for key in sorted(before)}
+            # Post-hoc, exploratory subgroup split by exhaustive subtraction-only solvability (2026-12-05 audit).
+            if all({"numbers", "target"} <= row.keys() for row in rows):
+                solvable = {row["problem_id"]: subtraction_solvable(row["numbers"], row["target"]) for row in rows}
+                result["subtraction_subsets"][name] = {
+                    label: paired_bootstrap(
+                        [after[key] for key in sorted(before) if solvable[key] == flag],
+                        [before[key] for key in sorted(before) if solvable[key] == flag],
+                        config["bootstrap_replicates"],
+                    )
+                    for label, flag in (("solvable", True), ("not_solvable", False))
+                    if any(value == flag for value in solvable.values())
+                }
     if len(gains) == 2:
         if gains["main"].keys() != gains["reward_only"].keys():
             raise ValueError("Longitudinal problem IDs do not align")
@@ -369,7 +425,8 @@ def model_description(summary: dict) -> str:
         f"{architecture['num_attention_heads']} query heads and {architecture['num_key_value_heads']} key/value heads; "
         f"{audit['parameter_elements']:,} unique parameter elements in {audit['unique_tensors']} tensors. "
         "Architecture comes from the exported config; counts come from its safetensors headers. "
-        "This does not establish historical generation-zero tensor equality."
+        + ("Initialization is checked separately by the optimizer replay." if replay_description() else
+           "This does not establish historical generation-zero tensor equality.")
     )
 
 
@@ -414,6 +471,7 @@ def correction_note(slug: str, audit: dict | None = None) -> str:
            if published else "")
     if audit:
         return (audit_description(audit) + f" [Independent scientific audit and row-level evidence]({REVIEW_URL}). "
+                + f"[Independent review, 2026-12-05]({NEURIPS_REVIEW_URL}). "
                 + raw + f"[Pinned decoding defaults]({QWEN}).")
     return ("Documentation correction dated 2026-11-12; raw evidence and weights are unchanged. "
             + raw +
@@ -438,6 +496,9 @@ def refresh_readme(path: Path, summary: dict, table: list[list[str]]) -> None:
         f"\n{summary['finding']}\n\n{outcome_description(summary)}\n\n{markdown_table(table)}\n\n"
         f"{summary['interval_scope']} [Full report](reports/experiment-{slug}.md).\n"
     )
+    for extra in (dynamics_description(summary), template_description(summary)):
+        if extra:
+            result += f"\n{extra} [Review]({NEURIPS_REVIEW_URL}).\n"
     if audit := summary.get("scientific_audit"):
         result += f"\n{audit_description(audit)} [Evidence]({REVIEW_URL}).\n"
     path.write_text(before + start + result + end + after, encoding="utf-8", newline="\n")
@@ -456,7 +517,12 @@ def outcome_description(summary: dict) -> str:
     if len(changes) == 2 and all(change["difference"] > 0 for change in changes.values()):
         sentences.append("Both arms improved over their earlier checkpoints when evaluated on the same fresh problems.")
     if all(method[split]["accuracy"] > original[split]["accuracy"] for method in trained):
-        sentences.append("Both trained checkpoints score higher than the original model on this test set; the main-versus-control comparison determines whether novelty adds a benefit.")
+        sentences.append(
+            "Both trained checkpoints score higher than the original model on this set. "
+            "That contrast mixes arithmetic gains with learning the short answer format, since the original often reaches the token cap. "
+            "The main-versus-control comparison is the registered test of added novelty, but with one seed pair and the small applied novelty term "
+            "measured below it cannot settle whether novelty helps."
+        )
     if all(method[split]["validity"] > original[split]["validity"] for method in trained):
         sentences.append("Both also produce more legal expressions on the three/four-number test problems. Legality alone does not mean the target was reached.")
     if all(method["hard"]["complete"] for method in methods.values()):
@@ -483,7 +549,98 @@ def intervention_description(summary: dict) -> str:
                 f"{diagnostic['generations_weight_changed']} of {diagnostic['generations_observed']} generations "
                 f"({diagnostic['candidates_weight_changed']} candidate weights)."
             )
+    if dynamics := dynamics_description(summary):
+        sentences.append(dynamics)
     return " ".join(sentences)
+
+
+def dynamics_description(summary: dict) -> str:
+    """Quantify how strongly novelty entered the update and how far the arms' updates diverged.
+
+    Added by the 2026-12-05 audit as a post-hoc, descriptive analysis of recorded coefficients.
+    """
+    strength = summary["methods"].get("main", {}).get("training_observations", {}).get("treatment_strength")
+    divergence = summary.get("arm_divergence")
+    if not strength or strength.get("mean_share") is None or not divergence or divergence.get("cumulative_cosine") is None:
+        return ""
+    return (
+        f"Post-hoc dose check: the novelty term supplied on average {100 * strength['mean_share']:.2f}% "
+        f"(maximum {100 * strength['max_share']:.2f}%) of the norm of each applied main-arm coefficient vector, "
+        f"and the largest per-candidate bonus was {strength['max_bonus']:.4f} in z-score units. "
+        + (f"A share of {100 * strength['common_share_of_bonus']:.0f}% of the novelty term's norm was common to all candidates; "
+           "in ES that shared part carries only 1/N of the novelty term's expected update and otherwise adds variance. "
+           if strength.get("common_share_of_bonus") is not None else "")
+        + "Both arms use the same perturbation seeds, so coefficient cosines approximate update-direction cosines. "
+        f"The arms' coefficients first differ at generation {divergence['first_differing_generation']}; "
+        f"their cosine is {divergence['final_cosine']:.2f} at generation {divergence['generations']} "
+        f"and {divergence['cumulative_cosine']:.2f} for the cumulative displacement. "
+        f"The direct novelty term is {100 * divergence['direct_fraction_of_difference']:.1f}% of the main-minus-control "
+        "coefficient difference; the rest comes from different task scores once the trajectories separated. "
+        "Almost all of the coefficient difference therefore comes from the arms' diverging task scores. One seed pair cannot tell "
+        "whether that divergence reflects a systematic novelty effect or seed-specific trajectory variability."
+    )
+
+
+def template_description(summary: dict) -> str:
+    """Describe answer forms and subtraction-only solvability on the primary split (post hoc, descriptive)."""
+    split = summary.get("primary_split", "test")
+    forms = {name: method.get("templates", {}).get(split) for name, method in summary["methods"].items()}
+    main, control, original = forms.get("main"), forms.get("reward_only"), forms.get("original")
+    if not main or not control:
+        return ""
+    text = (
+        f"Post-hoc answer-form check on the {split} set: {main['correct_subtraction_only']} of {main['correct']} correct main answers and "
+        f"{control['correct_subtraction_only']} of {control['correct']} correct control answers use only subtraction, as do "
+        f"{main['legal_wrong_subtraction_only']} of {main['legal_wrong']} and {control['legal_wrong_subtraction_only']} of "
+        f"{control['legal_wrong']} legal but wrong answers. Exhaustive search finds a subtraction-only solution for "
+        f"{main['subtraction_solvable_problems']} of {main['responses']} problems. Accuracy on those problems is "
+        f"{_percent(main['accuracy_subtraction_solvable'])} for main and {_percent(control['accuracy_subtraction_solvable'])} for control; "
+        f"on the rest it is {_percent(main['accuracy_not_subtraction_solvable'])} and {_percent(control['accuracy_not_subtraction_solvable'])}."
+    )
+    subsets = summary.get("longitudinal", {}).get("subtraction_subsets", {})
+    if len(subsets) == 2 and all("not_solvable" in value for value in subsets.values()):
+        parent = (summary.get("continuation") or {}).get("parent_generation", "parent")
+        changes = "; ".join(
+            f"{name} {100 * value['not_solvable']['difference']:+.2f} pp "
+            f"[{100 * value['not_solvable']['low']:+.2f}, {100 * value['not_solvable']['high']:+.2f}]"
+            for name, value in subsets.items()
+        )
+        text += (f" On problems without a subtraction-only solution, the change from each arm's generation-{parent} checkpoint was "
+                 f"{changes} (exploratory paired intervals).")
+    if original:
+        text += (f" The original model reached the token cap on {original['truncated']} of {original['responses']} responses; "
+                 f"the trained arms on {main['truncated']} and {control['truncated']}.")
+    return text
+
+
+def replay_evidence() -> dict:
+    """Read the optional GPU optimizer-replay record produced by scripts/replay_updates.py."""
+    return read_json(REPLAY_EVIDENCE, {})
+
+
+def replay_description() -> str:
+    """Summarize the recorded-update replay without overstating what a match establishes."""
+    evidence = replay_evidence()
+    checks = [check for check in evidence.get("comparisons", []) if check.get("role") == "endpoint"]
+    if not checks:
+        return ""
+    matched = [check for check in checks if check["identical"]]
+    controls = evidence.get("negative_controls", [])
+    sentence = (
+        f"Optimizer replay (2026-12-05): re-applying every recorded coefficient vector with its recorded perturbation seeds "
+        f"to the pinned base weights reproduced {len(matched)} of {len(checks)} saved final FP32 masters bit for bit"
+    )
+    if controls:
+        names = ", ".join(sorted({control["name"].split(" (")[0] for control in controls}))
+        sentence += f"; all {len(controls)} negative controls ({names}) failed to match" if all(
+            not control["identical"] for control in controls) else "; at least one negative control unexpectedly matched"
+    sentence += ". "
+    if len(matched) == len(checks):
+        sentence += ("Generation-zero equality with the pinned weights is therefore inferred from the end states, not observed in a saved snapshot. "
+                     "The replay checks weights only; the historical embedding and archive trajectory remains unavailable.")
+    else:
+        sentence += "Mismatched masters are listed with their largest differences in the replay record."
+    return sentence
 
 
 def coverage_description(summary: dict) -> str:
@@ -636,6 +793,89 @@ def plot_results(directory: Path, summary: dict, output: Path) -> None:
     axis.yaxis.set_major_formatter(PercentFormatter(1))
     fig.savefig(output / "accuracy.png", dpi=160)
     plt.close(fig)
+    plot_dynamics(summary, output)
+    plot_architecture(output)
+
+
+def plot_dynamics(summary: dict, output: Path) -> None:
+    """Plot the novelty share of each applied update and the arms' update-direction cosine.
+
+    Both panels are zero-based; the cosine panel spans its full meaningful range up to 1.
+    """
+    strength = summary["methods"].get("main", {}).get("training_observations", {}).get("treatment_strength", {})
+    divergence = summary.get("arm_divergence") or {}
+    shares, cosines = strength.get("share_by_generation") or [], divergence.get("cosine_by_generation") or []
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.0), layout="constrained")
+    if shares:
+        values = [100 * (share or 0.0) for share in shares]
+        axes[0].bar(range(1, len(values) + 1), values, color="#157f67")
+        axes[0].set(ylim=(0, max(0.05, 1.15 * max(values))))
+    axes[0].set(xlabel="Generation", ylabel="Novelty share of applied update (%)",
+                title="Main arm: ||gamma N|| / ||W|| per generation")
+    if cosines:
+        generations = range(1, len(cosines) + 1)
+        axes[1].plot(generations, [c if c is not None else np.nan for c in cosines], color="#444f9a", marker="o", markersize=3,
+                     label="per-generation cosine")
+        axes[1].axhline(divergence["cumulative_cosine"], color="#bc681e", linestyle="--",
+                        label=f"cumulative displacement cosine {divergence['cumulative_cosine']:.2f}")
+        axes[1].legend(fontsize=10, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2, frameon=False)
+        axes[1].set(ylim=(min(0.0, np.nanmin([c for c in cosines if c is not None])), 1.05))
+    axes[1].set(xlabel="Generation", ylabel="cos(W_main, W_control)", title="Shared-seed update direction similarity")
+    for axis in axes:
+        axis.xaxis.set_major_locator(MaxNLocator(integer=True))
+        axis.grid(alpha=0.2)
+    fig.suptitle("Post-hoc dose and divergence check from recorded coefficients (descriptive)", fontsize=13)
+    fig.savefig(output / "dynamics.png", dpi=160)
+    plt.close(fig)
+
+
+def plot_architecture(output: Path) -> None:
+    """Draw the executed pipeline as an ML-paper-style block diagram (stages from training.py/optimizer.py).
+
+    Arrows are anchored to the boxes' patches, so Matplotlib clips them at box edges (patchA/patchB in
+    https://matplotlib.org/stable/users/explain/text/annotations.html ). The grid keeps every arrow off other boxes.
+    """
+    columns, rows = (0.08, 0.29, 0.50, 0.72, 0.92), (0.86, 0.52, 0.16)
+    boxes = {
+        "data": (0, 0, "Synthetic Countdown splits\n(disjoint number multisets)"),
+        "prompts": (1, 0, "Shared prompts per generation\n32 rotating + 16 fixed probes"),
+        "generate": (2, 0, "BF16 greedy generation\n≤128 new tokens"),
+        "grade": (3, 0, "Exact AST grader\nreward 1 / 0.1 / 0"),
+        "z": (4, 0, "Population z-score\nZ_i of mean reward"),
+        "noise": (1, 1, "30 seeded Gaussian candidates\nθ + σ·ε_i, σ = 0.001"),
+        "embed": (2, 1, "MiniLM embeddings\nof probe answers"),
+        "novelty": (3, 1, "Correct-only nearest-\nneighbour novelty N_i\n(memory 6 per probe)"),
+        "weights": (4, 1, "W_i = Z_i + γN_i (main)\nW_i = Z_i (reward-only)"),
+        "eval": (0, 2, "Final θ → held-out greedy\naccuracy, pass@k,\npaired bootstrap"),
+        "master": (1, 2, "FP32 master weights θ\n(Qwen2.5-0.5B-Instruct)"),
+        "update": (4, 2, "θ ← θ + (α/N) Σ W_i ε_i\nα = 5e-4, N = 30"),
+    }
+    arrows = [("data", "prompts"), ("prompts", "generate"), ("generate", "grade"), ("grade", "z"), ("noise", "generate"),
+              ("generate", "embed"), ("embed", "novelty"), ("grade", "novelty"), ("z", "weights"), ("novelty", "weights"),
+              ("weights", "update"), ("update", "master"), ("master", "noise"), ("master", "eval")]
+    fig, axis = plt.subplots(figsize=(13, 5.4))
+    axis.set_axis_off()
+    texts = {key: axis.text(columns[column], rows[row], label, ha="center", va="center", fontsize=9.5, transform=axis.transAxes,
+                            bbox={"boxstyle": "round,pad=0.45", "facecolor": "#e8f1fa", "edgecolor": "#185b96"})
+             for key, (column, row, label) in boxes.items()}
+    for start, end in arrows:
+        axis.annotate("", xy=(0.5, 0.5), xycoords=texts[end], xytext=(0.5, 0.5), textcoords=texts[start],
+                      arrowprops={"arrowstyle": "-|>", "color": "#4b5563", "shrinkA": 3, "shrinkB": 3,
+                                  "patchA": texts[start].get_bbox_patch(), "patchB": texts[end].get_bbox_patch()})
+    axis.text((columns[1] + columns[4]) / 2, rows[2] + 0.05, "next generation", ha="center", fontsize=9, style="italic",
+              color="#4b5563", transform=axis.transAxes)
+    axis.set_title("Full-weight ES with correctness-gated response novelty (one generation, repeated until the frozen budget)",
+                   fontsize=12)
+    fig.savefig(output / "architecture.png", dpi=160, bbox_inches="tight")
+    plt.close(fig)
+
+
+def paper_title(summary: dict) -> str:
+    """Give the pilot and the longer continuation distinct paper titles."""
+    if summary.get("continuation"):
+        target = summary["continuation"].get("target_generation", "the target")
+        return f"Correct-Response Novelty in Full-Weight LLM Evolution: Paired Continuation to Generation {target}"
+    return "Correct-Response Novelty in Full-Weight LLM Evolution: Seed-Zero Pilot"
 
 
 def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, table: list[list[str]]) -> None:
@@ -662,14 +902,20 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
         paragraph(body)
 
     config = experiment.get("config", read_json(Path("configs/pilot.json"), {}))
-    paragraph("Correct-Response Novelty in Full-Weight LLM Evolution", "Title")
+    title = paper_title(summary)
+    paragraph(title, "Title")
     paragraph('Libor "Burny" Burian', "Heading2")
-    paragraph(datetime.now().date().isoformat())
+    paragraph(html.escape(AFFILIATION))
+    paragraph(report_date().date().isoformat())
+    dynamics = dynamics_description(summary)
     section(
         "Abstract",
         "We test an adaptation of historical response novelty to full-weight Gaussian evolution strategies on witnessed arithmetic problems. "
         "The comparison uses one paired training seed and the original pretrained instruction model without task-specific updates here. "
         + html.escape(summary["finding"])
+        + (" A post-hoc analysis of the recorded update coefficients shows that the novelty term was a small part of each update, "
+           "while the two arms' update directions still diverged; with a single seed pair, a systematic novelty effect cannot be "
+           "separated from seed-specific trajectory variability." if dynamics else "")
         + " Problem-resampling intervals exclude training-seed variability. All tables are generated from persisted evaluations; incomplete outcomes are labeled.",
     )
     section(
@@ -697,6 +943,10 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
         "FP32 masters reconstruct BF16 candidates afresh and tied tensors are updated once. Prefix regeneration and backpropagation are absent.",
     )
     paragraph(html.escape(model_description(summary)))
+    if (figures / "architecture.png").exists():
+        story.append(Image(str(figures / "architecture.png"), width=6.6 * inch, height=2.9 * inch))
+        paragraph("Figure: one ES generation as executed. Both arms share data, prompts, seeds and grading; "
+                  "only the novelty coefficient gamma differs (1.0 for main, 0 for reward-only).")
     paragraph(
         "For candidate i, Q_i is the mean response reward: exact success receives 1, a legal expression using every supplied "
         "number but missing the target receives 0.1, and an invalid expression receives 0. "
@@ -710,7 +960,9 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
         f"W_i = Z_i + {config['novelty_weight']} N_i for the main arm and W_i = Z_i for control. "
         "The update is theta_next = theta + (alpha / population) sum_i W_i epsilon_i. "
         "Each epsilon_i is independent standard Gaussian noise over every unique parameter tensor. "
-        "A common positive novelty bonus is retained. Alpha includes the inverse-noise factor; it is not "
+        "As in ExTra, no re-centering follows the addition, so a bonus shared by all candidates remains. In ES that shared part "
+        "adds c times the sum of epsilon_i, where c is the population-mean bonus; its expectation is 1/N of the novelty term's "
+        "expected update and the rest is variance. Differences in novelty across candidates carry the other (N - 1)/N. Alpha includes the inverse-noise factor; it is not "
         "an additional alpha/sigma update. MiniLM is frozen, and both conditions compute the same categories of probe work. "
         "Complete response strings are passed to MiniLM, whose pinned sentence_bert_config.json caps inputs at 256 WordPiece tokens "
         "including special tokens [9]. This is not a guarantee that every response token contributes to novelty."
@@ -719,7 +971,9 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
         "Protocol amendment A replaced combined-reward ranks with source-aligned z-scored quality plus post-normalization novelty. "
         "It was published after calibration and partial original-model evaluation were visible, but before either trained condition began. "
         "The run records describe both arms as starting from the original pretrained weights; their generation-zero tensors "
-        "were not retained, so equality cannot now be independently re-established. Recorded coefficients follow the amended rule. "
+        "were not retained. " + (html.escape(replay_description()) + " " if replay_description() else
+                                 "Equality therefore cannot be independently re-established from a snapshot. ")
+        + "Recorded coefficients follow the amended rule. "
         "The original registration, changed configuration, code revisions and unchanged absolute deadline are retained in the run record. "
         "This ordering follows ES at Scale Algorithm 2 and ExTra Equation 2; it is not evidence that the hybrid outperforms the abandoned rule."
     )
@@ -837,6 +1091,10 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
         "Training hours are wall-clock phase duration and include checkpointing. Probes are training examples, not held-out data."
     )
     section("Did the novelty bonus affect optimization?", html.escape(intervention_description(summary)))
+    if dynamics and (figures / "dynamics.png").exists():
+        story.append(Image(str(figures / "dynamics.png"), width=6.6 * inch, height=2.2 * inch))
+    if forms := template_description(summary):
+        section("Answer forms and subtraction-only solvability (post hoc)", html.escape(forms))
     section(
         "Training dynamics and output inspection",
         "Population metrics describe perturbed candidates, not the master checkpoint. "
@@ -846,12 +1104,13 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
     story.append(Image(str(figures / "training.png"), width=6.2 * inch, height=2.17 * inch))
     for name, examples in summary["examples"].items():
         if examples:
-            row = examples[0]
-            section(
-                "Fixed example: " + name, html.escape(row["problem_id"]) + " - "
+            # The first four problem IDs, identical across conditions and fixed before outcomes were seen.
+            section("Fixed examples: " + name, "<br/>".join(
+                html.escape(row["problem_id"]) + " - "
                 + ("correct" if row["correct"] else "legal, wrong target" if row["valid"] else "invalid")
-                + "<br/>" + html.escape(row["prompt"]) + "<br/>Output: " + html.escape(row["response"])
-            )
+                + ": " + html.escape(row["prompt"]) + " Output: " + html.escape(row["response"])
+                for row in examples[:4]
+            ))
     section(
         "Implications and discussion",
         html.escape(outcome_description(summary)) + " "
@@ -868,9 +1127,18 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
         "The fixed-probe objective can overfit. Small time budgets, laptop thermal variability and batch-level floating-point behavior limit extrapolation. "
         "CPU tests, report generation, audits and backups ran alongside training; elapsed times are descriptive, not isolated systems benchmarks. "
         "Secondary endpoints are descriptive; no multiple-comparison significance claims are made. "
-        "Generation-zero tensors and the complete historical embedding/archive trajectory were not retained. "
-        "Historical initialization audits cannot replace these missing inputs for independent recomputation. "
-        "The current verification checks raw grades, schedules, coefficients and final exports; it does not reconstruct every historical novelty distance.",
+        "The applied novelty term was small relative to the task z-scores (see the dose check), so the experiment weakly tests novelty "
+        "at this coefficient and probe averaging; it says little about a materially weighted bonus. "
+        "The arms' coefficient difference is almost entirely induced by diverging task scores rather than the direct novelty term; "
+        "whether that divergence is systematic or seed-specific is unestimated without more seed pairs or a placebo-perturbation control. "
+        + ("Both trained arms concentrate on subtraction-only answers, a template that also earns the 0.1 legality credit. "
+           if subtraction_template_dominates(summary) else
+           "Fewer than half of either trained arm's correct answers are subtraction-only at this stage (see the answer-form check). ")
+        + "Generation-zero tensors and the complete historical embedding/archive trajectory were not retained. "
+        + ("The optimizer replay infers initialization from end states; it does not restore the embedding/archive history. "
+           if replay_description() else
+           "Historical initialization audits cannot replace these missing inputs for independent recomputation. ")
+        + "The current verification checks raw grades, schedules, coefficients and final exports; it does not reconstruct every historical novelty distance.",
     )
     section(
         "Conclusion",
@@ -947,6 +1215,9 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
          "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/independent-corrections-2026-11-12.md"),
         ("Qwen generation defaults", QWEN),
         ("Exact matched-pair sensitivity analysis", "https://pmc.ncbi.nlm.nih.gov/articles/PMC9447366/"),
+        ("High-dimensional norm concentration and near-orthogonality (Vershynin, 1st ed., Thm. 3.1.1, Remark 3.2.5)",
+         "https://www.math.uci.edu/~rvershyn/papers/HDP-book/HDP-1.pdf"),
+        ("Independent review, 2026-12-05", NEURIPS_REVIEW_URL),
         ("Immutable raw responses, configurations and logs", evidence_url),
         (
             "Research protocol and source",
@@ -965,7 +1236,8 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
                                       ("BOTTOMPADDING", (0, 0), (-1, -1), 1)]))
     story.append(bibliography)
     paragraph(
-        "<b>AI statement.</b> Codex wrote this codebase and paper, and human cleanup and rewriting are in progress. "
+        "<b>AI statement.</b> Codex wrote this codebase and paper; Claude Code wrote the 2026-12-05 audit revisions "
+        "(dose, divergence, answer-form and replay analyses and the corresponding text). Human cleanup and rewriting are in progress. "
         "A human provided the exact specification that was executed.",
     )
 
@@ -981,8 +1253,9 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
         leftMargin=42,
         topMargin=38,
         bottomMargin=40,
-        title="Correct-Response Novelty in Full-Weight LLM Evolution",
+        title=title,
         author='Libor "Burny" Burian',
+        invariant=1,  # Fixed IDs/timestamps in the PDF bytes: https://docs.reportlab.com/reportlab/userguide/ch2_graphics/
     ).build(story, onFirstPage=footer, onLaterPages=footer)
 
 
@@ -1023,7 +1296,7 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
         else "The registered paired endpoint is incomplete or not yet available."
     )
     text = (
-        f'# {slug} experiment\n\nLibor "Burny" Burian · {datetime.now().date().isoformat()}\n\n'
+        f'# {slug} experiment\n\nLibor "Burny" Burian · {report_date().date().isoformat()}\n\n'
         + (continuation_description(experiment) + "\n\n" + markdown_table(continuation_table(summary)) + "\n\n" if continued else "")
         + (restart_replay_description(summary) + "\n\n" if summary.get("restart_replay_audit") else "")
         + correction_note(slug, audit) + "\n\n" + measurement_scope(summary) + "\n\n"
@@ -1044,7 +1317,11 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
            "The original model's older evaluation outcomes and token counts are reused from the pinned parent release. " if continued else "")
         + "Probes are training examples, not held-out data.\n\n"
         f"## Novelty intervention diagnostic\n\n{intervention_description(summary)}\n\n"
-        "See [analysis notes](analysis-notes.md) for when this descriptive check was added.\n\n"
+        "See [analysis notes](analysis-notes.md) for when this descriptive check was added. "
+        f"The dose and divergence decomposition was added by the [2026-12-05 review]({NEURIPS_REVIEW_URL}).\n\n"
+        + (f"![Dose and divergence]({figures.relative_to(reports).as_posix()}/dynamics.png)\n\n" if summary.get("arm_divergence") else "")
+        + (f"## Answer forms (post hoc)\n\n{template_description(summary)}\n\n" if template_description(summary) else "")
+        + f"![Pipeline]({figures.relative_to(reports).as_posix()}/architecture.png)\n\n"
         f"## Within-problem expression diversity\n\n{markdown_table(diversity_table(summary))}\n\n"
         "Greedy structure counts equal successful problems, since each problem has one response. "
         "Sampled diversity counts distinct correct canonical ASTs within each problem, then averages over complete sampled groups, including zeros. "
@@ -1058,7 +1335,8 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
         "Amendment A replaces combined-reward ranks with population-z-scored task reward plus post-normalization novelty. "
         "It was published after calibration and partial original-model evaluation, before either trained condition. "
         "The run records describe both pilot arms as starting from original pretrained weights with the amended rule from generation one; "
-        "generation-zero tensors are no longer available for an independent equality check.\n\n"
+        "generation-zero tensors were not retained. "
+        + (replay_description() or "They are unavailable for an independent equality check.") + "\n\n"
         + model_description(summary) + "\n\n"
         "## Recorded measurements\n\nAll values below come from persisted outcomes. Missing conditions remain missing. "
         "Population training accuracy is distinct from unperturbed master validation and held-out test accuracy.\n\n"
@@ -1101,7 +1379,10 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
     for saved in sorted((reports / "summaries").glob("*.json"), key=lambda path: (path.stem != "pilot", path.stem)):
         item = read_json(saved, {})
         aggregate += f"\n## {saved.stem}\n\n{item['finding']}\n\n{markdown_table(result_table(item))}\n\n"
-        aggregate += f"{outcome_description(item)}\n\n[Full report](experiment-{saved.stem}.md).\n"
+        aggregate += f"{outcome_description(item)}\n\n"
+        for extra in (dynamics_description(item), template_description(item)):
+            aggregate += f"{extra} [Review]({NEURIPS_REVIEW_URL}).\n\n" if extra else ""
+        aggregate += f"[Full report](experiment-{saved.stem}.md).\n"
         if item.get("scientific_audit"):
             aggregate += f"\n{audit_description(item['scientific_audit'])} [Audit]({REVIEW_URL}).\n"
     aggregate += ("\nES evaluates random parameter perturbations and weights their update by measured reward. "
@@ -1117,6 +1398,8 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
     shutil.copyfile("web/index.html", site / "index.html")
     state = dashboard_state(directory)
     state["summary"] = summary  # Never embed an older source summary in a new snapshot.
+    state["narrative"] = {"dynamics": dynamics_description(summary), "templates": template_description(summary),
+                          "replay": replay_description(), "review": NEURIPS_REVIEW_URL}
     atomic_json(site / "status.json", state)
     (site / ".nojekyll").touch()
     for condition in ("main", "reward_only"):
@@ -1131,6 +1414,7 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
                 + (continuation_description(experiment) + "\n\n" if continued else "")
                 + summary["finding"]
                 + "\n\n" + outcome_description(summary) + "\n\n"
+                + "".join(f"{extra}\n\n" for extra in (dynamics_description(summary), template_description(summary)) if extra)
                 + markdown_table(table)
                 + "\n\n" + measurement_scope(summary) + "\n\n" + correction_note(slug, audit)
                 + "\n\nResearch-only arithmetic adaptation, with no evidence of general language improvements. "
@@ -1143,7 +1427,9 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
     # Hub card format: https://huggingface.co/docs/hub/datasets-cards .
     (release / "README.md").write_text(
         "---\nlicense: apache-2.0\nlanguage:\n- en\ntags:\n- evolution-strategies\n- reproducibility\n---\n\n"
-        f"# Novelty ES {slug} evidence\n\n" + summary["finding"] + "\n\n" + markdown_table(table)
+        f"# Novelty ES {slug} evidence\n\n" + summary["finding"] + "\n\n"
+        + "".join(f"{extra}\n\n" for extra in (dynamics_description(summary), template_description(summary)) if extra)
+        + markdown_table(table)
         + "\n\n" + measurement_scope(summary) + "\n\n" + correction_note(slug, audit)
         + ("\n\n" + continuation_description(experiment) if continued else "")
         + "\n\n" + summary["interval_scope"] + "\n\n"

@@ -1,0 +1,309 @@
+{
+  "checked_at": "2026-12-05T19:07:04.709801+00:00",
+  "imports_novelty_es": false,
+  "data": {
+    "duplicates_within_split": {
+      "train": 0,
+      "validation": 0,
+      "test": 0,
+      "hard": 0,
+      "fresh": 0
+    },
+    "shared_between_splits": {
+      "train/validation": 0,
+      "train/test": 0,
+      "train/hard": 0,
+      "train/fresh": 0,
+      "validation/test": 0,
+      "validation/hard": 0,
+      "validation/fresh": 0,
+      "test/hard": 0,
+      "test/fresh": 0,
+      "hard/fresh": 0
+    }
+  },
+  "studies": {
+    "pilot": {
+      "primary_split": "test",
+      "grading": {
+        "original/test": {
+          "responses": 2048,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "original/hard": {
+          "responses": 1024,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "original/probes": {
+          "responses": 16,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "original/sampled": {
+          "responses": 4096,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "main/test": {
+          "responses": 2048,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "main/hard": {
+          "responses": 1024,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "main/probes": {
+          "responses": 16,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "main/sampled": {
+          "responses": 4096,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "reward_only/test": {
+          "responses": 2048,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "reward_only/hard": {
+          "responses": 1024,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "reward_only/probes": {
+          "responses": 16,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "reward_only/sampled": {
+          "responses": 4096,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        }
+      },
+      "paired": {
+        "main_correct": 23,
+        "control_correct": 23,
+        "both_correct": 20,
+        "main_only": 3,
+        "control_only": 3,
+        "both_wrong": 2022,
+        "bootstrap": {
+          "difference": 0.0,
+          "low": -0.00244140625,
+          "high": 0.00244140625,
+          "n": 2048
+        },
+        "exact_mcnemar_p": 1.0,
+        "control_accuracy": 0.01123046875
+      },
+      "matches_recorded_interval": true,
+      "matches_recorded_discordance": true,
+      "compatible_effects": {
+        "percentage_points": [
+          -0.244140625,
+          0.244140625
+        ],
+        "relative_to_control": [
+          -0.21739130434782608,
+          0.21739130434782608
+        ]
+      },
+      "sampled": {
+        "original": {
+          "pass1": 0.001220703125,
+          "pass8": 0.008854166666666666,
+          "problems": 256
+        },
+        "main": {
+          "pass1": 0.002685546875,
+          "pass8": 0.020572916666666666,
+          "problems": 256
+        },
+        "reward_only": {
+          "pass1": 0.002197265625,
+          "pass8": 0.016666666666666666,
+          "problems": 256
+        }
+      },
+      "matches_recorded_pass_at_k": true,
+      "training_exposure": {
+        "prompts": 54880,
+        "held_out_ids": 0,
+        "held_out_multisets": 0,
+        "unknown_or_mismatched": 0,
+        "evaluation_prompts_calibration_validation": 64
+      },
+      "coefficients": {
+        "main": {
+          "generations": 19,
+          "responses": 27360,
+          "regrade_mismatches": 0,
+          "max_quality_error": 0.0,
+          "max_weight_error": 0.0
+        },
+        "reward_only": {
+          "generations": 19,
+          "responses": 27360,
+          "regrade_mismatches": 0,
+          "max_quality_error": 0.0,
+          "max_weight_error": 0.0
+        }
+      }
+    },
+    "continuation": {
+      "primary_split": "fresh",
+      "grading": {
+        "original/test": {
+          "responses": 2048,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "original/hard": {
+          "responses": 1024,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "original/probes": {
+          "responses": 16,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "original/sampled": {
+          "responses": 4096,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "original/fresh": {
+          "responses": 2048,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "main/fresh": {
+          "responses": 2048,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "main/test": {
+          "responses": 2048,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "main/hard": {
+          "responses": 1024,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "main/probes": {
+          "responses": 16,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "main/sampled": {
+          "responses": 4096,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "reward_only/fresh": {
+          "responses": 2048,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "reward_only/test": {
+          "responses": 2048,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "reward_only/hard": {
+          "responses": 1024,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "reward_only/probes": {
+          "responses": 16,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        },
+        "reward_only/sampled": {
+          "responses": 4096,
+          "mismatches": 0,
+          "correct_changed_by_strict_tags": 0
+        }
+      },
+      "paired": {
+        "main_correct": 151,
+        "control_correct": 158,
+        "both_correct": 130,
+        "main_only": 21,
+        "control_only": 28,
+        "both_wrong": 1869,
+        "bootstrap": {
+          "difference": -0.00341796875,
+          "low": -0.01025390625,
+          "high": 0.00341796875,
+          "n": 2048
+        },
+        "exact_mcnemar_p": 0.3916029105474905,
+        "control_accuracy": 0.0771484375
+      },
+      "matches_recorded_interval": true,
+      "matches_recorded_discordance": true,
+      "compatible_effects": {
+        "percentage_points": [
+          -1.025390625,
+          0.341796875
+        ],
+        "relative_to_control": [
+          -0.13291139240506328,
+          0.04430379746835443
+        ]
+      },
+      "sampled": {
+        "original": {
+          "pass1": 0.001220703125,
+          "pass8": 0.008854166666666666,
+          "problems": 256
+        },
+        "main": {
+          "pass1": 0.022705078125,
+          "pass8": 0.10664214257964258,
+          "problems": 256
+        },
+        "reward_only": {
+          "pass1": 0.024658203125,
+          "pass8": 0.11948450854700854,
+          "problems": 256
+        }
+      },
+      "matches_recorded_pass_at_k": true,
+      "training_exposure": {
+        "prompts": 233312,
+        "held_out_ids": 0,
+        "held_out_multisets": 0,
+        "unknown_or_mismatched": 0
+      },
+      "coefficients": {
+        "main": {
+          "generations": 81,
+          "responses": 116640,
+          "regrade_mismatches": 0,
+          "max_quality_error": 0.0,
+          "max_weight_error": 0.0
+        },
+        "reward_only": {
+          "generations": 81,
+          "responses": 116640,
+          "regrade_mismatches": 0,
+          "max_quality_error": 0.0,
+          "max_weight_error": 1.0504086283844916e-15
+        }
+      }
+    }
+  }
+}

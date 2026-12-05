@@ -1,6 +1,6 @@
 # continuation-seed0-gen100 experiment
 
-Libor "Burny" Burian · 2026-11-26
+Libor "Burny" Burian · 2026-12-05
 
 This follow-up continues each arm's own generation-19 FP32 checkpoint to a fixed target of 100 generations. The protocol specifies carrying over the archive, RNGs and global schedules. The intended training intervention was duration. The original pilot was already observed and published. The new primary endpoint is the fresh 2048-problem set, excluding all earlier number multisets. The original test is secondary. Parent checkpoints receive fresh-only evaluation after continuation training, so the change contrast pairs four outcomes per problem. The earlier execution was interrupted after main generation 100 and control generation 31, with 19 candidates saved in the next control population. Its deadline (2026-11-08T18:50:55.807504+00:00) expired during the outage; that attempt remains incomplete. The separately registered recovery grants at most 10 hours, including 7 for unfinished control training and 3 for final work, capped by the original whole-week deadline. This amends the pretrained-stage allocation and may displace later studies. The main checkpoint is reused unchanged. The initially rewritten recovery checkpoint was subsequently overwritten. Its complete initialization state cannot now be verified. Training hours add the recorded phase intervals before and after restart; the offline gap is excluded from these intervals, but remains part of the expired attempt's wall-clock history. Model-execution elapsed time refers to the recovery clock. The earlier execution allowance was not met, regardless of recovery completion. Parent deadlines remain immutable. No stopping or checkpoint selection depends on interim accuracy. The original pretrained baseline's older outcomes are reused with their source hash; its fresh outcomes were evaluated in the continuation. This is a single-seed, pilot-motivated follow-up, not a test of seed robustness.
 
@@ -9,7 +9,7 @@ This follow-up continues each arm's own generation-19 FP32 checkpoint to a fixed
 | main | 1.17% | 7.37% | 81 | 2322597 | 5.060 |
 | reward_only | 1.27% | 7.71% | 81 | 2434805 | 5.138 |
 
-The historical scorer accepted one complete answer block even when an extra delimiter appeared. Applying the balanced-tag reading to the saved training responses changes 39 novelty-arm and 37 control-arm rewards in this training stage, including 1 changes to fixed-probe novelty eligibility. On the saved final outputs the balanced-tag difference is -0.342 percentage points (paired 95% interval -1.025 to +0.342). The novelty checkpoint alone solved 21 problems and the control alone solved 28. The post-hoc two-sided exact McNemar p-value is 0.3916. Both decoding paths inherit a repetition penalty of 1.1. The measured checkpoints reflect the historical rewards. The outcomes of training with balanced tags are unknown. [Independent scientific audit and row-level evidence](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/scientific-audit-2026-11-26.md). [Immutable raw measurements](https://huggingface.co/datasets/BurnyCoder/novelty-es-continuation-seed0-gen100-artifacts/tree/64ca85166e198f2e064f51b70f2228228d65e814). [Pinned decoding defaults](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/7ae557604adf67be50417f59c2c2f167def9a775/generation_config.json).
+The historical scorer accepted one complete answer block even when an extra delimiter appeared. Applying the balanced-tag reading to the saved training responses changes 39 novelty-arm and 37 control-arm rewards in this training stage, including 1 changes to fixed-probe novelty eligibility. On the saved final outputs the balanced-tag difference is -0.342 percentage points (paired 95% interval -1.025 to +0.342). The novelty checkpoint alone solved 21 problems and the control alone solved 28. The post-hoc two-sided exact McNemar p-value is 0.3916. Both decoding paths inherit a repetition penalty of 1.1. The measured checkpoints reflect the historical rewards. The outcomes of training with balanced tags are unknown. [Independent scientific audit and row-level evidence](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/scientific-audit-2026-11-26.md). [Independent review, 2026-12-05](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/neurips-review-2026-12-05.md). [Immutable raw measurements](https://huggingface.co/datasets/BurnyCoder/novelty-es-continuation-seed0-gen100-artifacts/tree/64ca85166e198f2e064f51b70f2228228d65e814). [Pinned decoding defaults](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/7ae557604adf67be50417f59c2c2f167def9a775/generation_config.json).
 
 Accuracy columns use one greedy response per problem. Hard is the five-number split. pass@1, pass@8 and sampled diversity always use the fixed original-test subset, including in the continuation. Probes are training examples. Stored evaluation tokens include reused original-model outcomes; parent fresh evaluations are separate from the three-condition diagnostic table. Training tokens are cumulative committed-candidate tokens. Phase wall hours include overhead; for the continuation they cover added work only, and control time excludes offline downtime and the unknown unlogged outage tail. These are not GPU compute-hour measurements. MiniLM receives complete response strings but truncates at its [pinned 256 WordPiece-token limit](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json). The historical verifier accepts restricted [Python expression syntax](https://docs.python.org/3.12/reference/expressions.html), either bare or in one complete answer block. It can ignore surrounding prose and extra unmatched delimiters. Problem uncertainty conditional on one training seed; excludes seed variability.
 
@@ -19,7 +19,7 @@ Paired difference: -0.342 percentage points; 95% interval [-1.025, 0.342]; 2048 
 
 Problem uncertainty conditional on one training seed; excludes seed variability.
 
-Both arms improved over their earlier checkpoints when evaluated on the same fresh problems. Both trained checkpoints score higher than the original model on this test set; the main-versus-control comparison determines whether novelty adds a benefit. Both also produce more legal expressions on the three/four-number test problems. Legality alone does not mean the target was reached.
+Both arms improved over their earlier checkpoints when evaluated on the same fresh problems. Both trained checkpoints score higher than the original model on this set. That contrast mixes arithmetic gains with learning the short answer format, since the original often reaches the token cap. The main-versus-control comparison is the registered test of added novelty, but with one seed pair and the small applied novelty term measured below it cannot settle whether novelty helps. Both also produce more legal expressions on the three/four-number test problems. Legality alone does not mean the target was reached.
 
 Percentile bootstrap intervals can collapse at observed boundaries or when paired outcomes are identical. A zero-width interval does not prove zero population error or equivalence on unseen problems.
 
@@ -59,9 +59,17 @@ Train tokens count only candidates in committed generations; evaluation tokens c
 
 ## Novelty intervention diagnostic
 
-Descriptive diagnostic: compare the main arm's Z(Q) + 1.0 N with Z(Q) on its recorded populations. The control computes novelty but applies coefficient zero, so its novelty-induced weight changes are zero. This local comparison does not simulate the counterfactual training trajectory. main: positive novelty in 225 of 3000 candidates; changed update weights in 79 of 100 generations (182 candidate weights). reward_only: positive novelty in 306 of 3000 candidates; changed update weights in 0 of 100 generations (0 candidate weights).
+Descriptive diagnostic: compare the main arm's Z(Q) + 1.0 N with Z(Q) on its recorded populations. The control computes novelty but applies coefficient zero, so its novelty-induced weight changes are zero. This local comparison does not simulate the counterfactual training trajectory. main: positive novelty in 225 of 3000 candidates; changed update weights in 79 of 100 generations (182 candidate weights). reward_only: positive novelty in 306 of 3000 candidates; changed update weights in 0 of 100 generations (0 candidate weights). Post-hoc dose check: the novelty term supplied on average 0.28% (maximum 1.32%) of the norm of each applied main-arm coefficient vector, and the largest per-candidate bonus was 0.0625 in z-score units. A share of 27% of the novelty term's norm was common to all candidates; in ES that shared part carries only 1/N of the novelty term's expected update and otherwise adds variance. Both arms use the same perturbation seeds, so coefficient cosines approximate update-direction cosines. The arms' coefficients first differ at generation 2; their cosine is 0.32 at generation 100 and 0.61 for the cumulative displacement. The direct novelty term is 0.5% of the main-minus-control coefficient difference; the rest comes from different task scores once the trajectories separated. Almost all of the coefficient difference therefore comes from the arms' diverging task scores. One seed pair cannot tell whether that divergence reflects a systematic novelty effect or seed-specific trajectory variability.
 
-See [analysis notes](analysis-notes.md) for when this descriptive check was added.
+See [analysis notes](analysis-notes.md) for when this descriptive check was added. The dose and divergence decomposition was added by the [2026-12-05 review](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/neurips-review-2026-12-05.md).
+
+![Dose and divergence](figures/continuation-seed0-gen100/dynamics.png)
+
+## Answer forms (post hoc)
+
+Post-hoc answer-form check on the fresh set: 144 of 151 correct main answers and 150 of 158 correct control answers use only subtraction, as do 1389 of 1810 and 1550 of 1805 legal but wrong answers. Exhaustive search finds a subtraction-only solution for 759 of 2048 problems. Accuracy on those problems is 19.50% for main and 20.69% for control; on the rest it is 0.23% and 0.08%. On problems without a subtraction-only solution, the change from each arm's generation-19 checkpoint was main -1.40 pp [-2.17, -0.70]; reward_only -1.86 pp [-2.64, -1.16] (exploratory paired intervals). The original model reached the token cap on 531 of 2048 responses; the trained arms on 0 and 0.
+
+![Pipeline](figures/continuation-seed0-gen100/architecture.png)
 
 ## Within-problem expression diversity
 
@@ -75,9 +83,9 @@ Greedy structure counts equal successful problems, since each problem has one re
 
 ## Method and scope
 
-See the [preregistration](preregistration-recovery.md), [configuration](../configs/continuation-recovery.json), [data hashes](../data/manifest.json), and [literature audit](../docs/literature.md). This is an adaptation of [ExTra](https://arxiv.org/abs/2606.24994) and [ES at Scale](https://arxiv.org/abs/2509.24372), not a reproduction. The archive gate uses exact correctness; positive legality reward is insufficient. Validation does not choose the final checkpoint. Amendment A replaces combined-reward ranks with population-z-scored task reward plus post-normalization novelty. It was published after calibration and partial original-model evaluation, before either trained condition. The run records describe both pilot arms as starting from original pretrained weights with the amended rule from generation one; generation-zero tensors are no longer available for an independent equality check.
+See the [preregistration](preregistration-recovery.md), [configuration](../configs/continuation-recovery.json), [data hashes](../data/manifest.json), and [literature audit](../docs/literature.md). This is an adaptation of [ExTra](https://arxiv.org/abs/2606.24994) and [ES at Scale](https://arxiv.org/abs/2509.24372), not a reproduction. The archive gate uses exact correctness; positive legality reward is insufficient. Validation does not choose the final checkpoint. Amendment A replaces combined-reward ranks with population-z-scored task reward plus post-normalization novelty. It was published after calibration and partial original-model evaluation, before either trained condition. The run records describe both pilot arms as starting from original pretrained weights with the amended rule from generation one; generation-zero tensors were not retained. Optimizer replay (2026-12-05): re-applying every recorded coefficient vector with its recorded perturbation seeds to the pinned base weights reproduced 4 of 4 saved final FP32 masters bit for bit; all 6 negative controls (one-ULP change to one initial element, swapped arm coefficients, wrong perturbation seed) failed to match. Generation-zero equality with the pinned weights is therefore inferred from the end states, not observed in a saved snapshot. The replay checks weights only; the historical embedding and archive trajectory remains unavailable.
 
-Qwen/Qwen2.5-0.5B-Instruct: 24 layers, width 896, 14 query heads and 2 key/value heads; 494,032,768 unique parameter elements in 290 tensors. Architecture comes from the exported config; counts come from its safetensors headers. This does not establish historical generation-zero tensor equality.
+Qwen/Qwen2.5-0.5B-Instruct: 24 layers, width 896, 14 query heads and 2 key/value heads; 494,032,768 unique parameter elements in 290 tensors. Architecture comes from the exported config; counts come from its safetensors headers. Initialization is checked separately by the optimizer replay.
 
 ## Recorded measurements
 
@@ -160,6 +168,34 @@ All values below come from persisted outcomes. Missing conditions remain missing
         "mean_unique_correct_structures": 0.015625
       },
       "training": {},
+      "templates": {
+        "fresh": {
+          "responses": 2048,
+          "correct": 5,
+          "legal_wrong": 604,
+          "correct_subtraction_only": 0,
+          "legal_wrong_subtraction_only": 0,
+          "bare_valid": 476,
+          "truncated": 531,
+          "legality_reward_share": 0.9235474006116208,
+          "subtraction_solvable_problems": 759,
+          "accuracy_subtraction_solvable": 0.0,
+          "accuracy_not_subtraction_solvable": 0.003878975950349108
+        },
+        "test": {
+          "responses": 2048,
+          "correct": 6,
+          "legal_wrong": 594,
+          "correct_subtraction_only": 0,
+          "legal_wrong_subtraction_only": 0,
+          "bare_valid": 454,
+          "truncated": 529,
+          "legality_reward_share": 0.908256880733945,
+          "subtraction_solvable_problems": 714,
+          "accuracy_subtraction_solvable": 0.0028011204481792717,
+          "accuracy_not_subtraction_solvable": 0.0029985007496251873
+        }
+      },
       "training_observations": {
         "responses": 0,
         "generated_tokens": 0,
@@ -172,6 +208,18 @@ All values below come from persisted outcomes. Missing conditions remain missing
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
           "largest_absolute_weight_change": 0.0
+        },
+        "treatment_strength": {
+          "generations_observed": 0,
+          "flat_quality_generations": 0,
+          "generations_with_update": 0,
+          "max_bonus": 0.0,
+          "max_recorded_weight_error": null,
+          "share_by_generation": [],
+          "mean_share": null,
+          "max_share": null,
+          "min_cosine_to_task_only": null,
+          "common_share_of_bonus": null
         }
       },
       "added_training_observations": {
@@ -187,6 +235,18 @@ All values below come from persisted outcomes. Missing conditions remain missing
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
           "largest_absolute_weight_change": 0.0
+        },
+        "treatment_strength": {
+          "generations_observed": 0,
+          "flat_quality_generations": 0,
+          "generations_with_update": 0,
+          "max_bonus": 0.0,
+          "max_recorded_weight_error": null,
+          "share_by_generation": [],
+          "mean_share": null,
+          "max_share": null,
+          "min_cosine_to_task_only": null,
+          "common_share_of_bonus": null
         }
       },
       "training_seconds": 0.0
@@ -271,6 +331,34 @@ All values below come from persisted outcomes. Missing conditions remain missing
         "generated_tokens": 3121272,
         "responses": 144000
       },
+      "templates": {
+        "fresh": {
+          "responses": 2048,
+          "correct": 151,
+          "legal_wrong": 1810,
+          "correct_subtraction_only": 144,
+          "legal_wrong_subtraction_only": 1389,
+          "bare_valid": 0,
+          "truncated": 0,
+          "legality_reward_share": 0.5451807228915663,
+          "subtraction_solvable_problems": 759,
+          "accuracy_subtraction_solvable": 0.19499341238471674,
+          "accuracy_not_subtraction_solvable": 0.0023273855702094647
+        },
+        "test": {
+          "responses": 2048,
+          "correct": 135,
+          "legal_wrong": 1830,
+          "correct_subtraction_only": 133,
+          "legal_wrong_subtraction_only": 1388,
+          "bare_valid": 0,
+          "truncated": 0,
+          "legality_reward_share": 0.5754716981132075,
+          "subtraction_solvable_problems": 714,
+          "accuracy_subtraction_solvable": 0.1876750700280112,
+          "accuracy_not_subtraction_solvable": 0.0007496251874062968
+        }
+      },
       "training_observations": {
         "responses": 144000,
         "generated_tokens": 3121272,
@@ -283,6 +371,119 @@ All values below come from persisted outcomes. Missing conditions remain missing
           "generations_weight_changed": 79,
           "candidates_weight_changed": 182,
           "largest_absolute_weight_change": 0.0625
+        },
+        "treatment_strength": {
+          "generations_observed": 100,
+          "flat_quality_generations": 0,
+          "generations_with_update": 100,
+          "max_bonus": 0.0625,
+          "max_recorded_weight_error": 0.0,
+          "share_by_generation": [
+            0.0,
+            0.0004194595751220419,
+            0.011560199669742244,
+            0.0,
+            0.011389091445766634,
+            0.002840775467340124,
+            0.0,
+            0.0,
+            0.002823301972644177,
+            0.0,
+            0.0,
+            0.00025411025887382867,
+            0.0,
+            0.0,
+            0.0037737124527911256,
+            0.0,
+            0.0009739501890719351,
+            0.0010157386506934741,
+            0.0,
+            0.00324006717764262,
+            0.0014850278212397258,
+            0.0,
+            0.012106087099305917,
+            0.005028156373530621,
+            0.0002540779950387983,
+            0.011347397074897923,
+            0.0008698469593619786,
+            0.00021675326235836447,
+            0.0033586338761535106,
+            0.00034776273798227083,
+            0.005286045100664781,
+            0.004326273665676447,
+            0.003945567246246532,
+            0.004421134903314354,
+            0.003326731488152936,
+            0.0037634533802577658,
+            0.0032717053743355736,
+            0.0006015946350276956,
+            0.005034360815907201,
+            0.00551087781429093,
+            0.00499208016068747,
+            0.0035788333358803773,
+            0.0,
+            0.005749676397987056,
+            0.003936053955762687,
+            0.007984801751588114,
+            0.008022066215116995,
+            0.007134553048941907,
+            0.011726168618064643,
+            0.0049538727718170545,
+            0.0031748676244286412,
+            0.01324711213696795,
+            0.006355698220756836,
+            0.004006437789495256,
+            0.0,
+            0.004467664005594038,
+            0.0028232161109589416,
+            0.0030032810623182794,
+            0.003063141990756075,
+            0.0032050318105591993,
+            0.0037580295803706066,
+            0.002798057787017093,
+            0.0002541088061121684,
+            0.0011686325820842493,
+            0.002843710189314273,
+            0.00041473398242926243,
+            0.002483424930258298,
+            0.005663623192125079,
+            0.0028434789642719635,
+            0.0,
+            0.0030446291443023926,
+            0.0012354376050671934,
+            0.002838905360096345,
+            0.0011682203925797259,
+            0.0057775141804383605,
+            0.0005507908327055022,
+            0.0011782199511955723,
+            0.0,
+            0.0049057540024941395,
+            0.005013692793213203,
+            0.0014371518987779915,
+            0.0005885357336443556,
+            0.0,
+            0.0012358844104900142,
+            0.0,
+            0.003437226602830243,
+            0.0,
+            0.0023602396538953494,
+            0.0011675506005476243,
+            2.0404266118717325e-09,
+            0.001631141454811894,
+            0.0011676324903759265,
+            0.0019316753629460238,
+            0.0011400257981504264,
+            0.0,
+            0.0011671393631259475,
+            5.577307163073379e-05,
+            0.0,
+            2.7205691593356472e-09,
+            0.0
+          ],
+          "mean_share": 0.0027947739696941075,
+          "max_share": 0.01324711213696795,
+          "min_cosine_to_task_only": 0.9999128185798889,
+          "common_share_of_bonus": 0.26671509062935933
         }
       },
       "added_training_observations": {
@@ -298,6 +499,100 @@ All values below come from persisted outcomes. Missing conditions remain missing
           "generations_weight_changed": 70,
           "candidates_weight_changed": 168,
           "largest_absolute_weight_change": 0.0625
+        },
+        "treatment_strength": {
+          "generations_observed": 81,
+          "flat_quality_generations": 0,
+          "generations_with_update": 81,
+          "max_bonus": 0.0625,
+          "max_recorded_weight_error": 0.0,
+          "share_by_generation": [
+            0.00324006717764262,
+            0.0014850278212397258,
+            0.0,
+            0.012106087099305917,
+            0.005028156373530621,
+            0.0002540779950387983,
+            0.011347397074897923,
+            0.0008698469593619786,
+            0.00021675326235836447,
+            0.0033586338761535106,
+            0.00034776273798227083,
+            0.005286045100664781,
+            0.004326273665676447,
+            0.003945567246246532,
+            0.004421134903314354,
+            0.003326731488152936,
+            0.0037634533802577658,
+            0.0032717053743355736,
+            0.0006015946350276956,
+            0.005034360815907201,
+            0.00551087781429093,
+            0.00499208016068747,
+            0.0035788333358803773,
+            0.0,
+            0.005749676397987056,
+            0.003936053955762687,
+            0.007984801751588114,
+            0.008022066215116995,
+            0.007134553048941907,
+            0.011726168618064643,
+            0.0049538727718170545,
+            0.0031748676244286412,
+            0.01324711213696795,
+            0.006355698220756836,
+            0.004006437789495256,
+            0.0,
+            0.004467664005594038,
+            0.0028232161109589416,
+            0.0030032810623182794,
+            0.003063141990756075,
+            0.0032050318105591993,
+            0.0037580295803706066,
+            0.002798057787017093,
+            0.0002541088061121684,
+            0.0011686325820842493,
+            0.002843710189314273,
+            0.00041473398242926243,
+            0.002483424930258298,
+            0.005663623192125079,
+            0.0028434789642719635,
+            0.0,
+            0.0030446291443023926,
+            0.0012354376050671934,
+            0.002838905360096345,
+            0.0011682203925797259,
+            0.0057775141804383605,
+            0.0005507908327055022,
+            0.0011782199511955723,
+            0.0,
+            0.0049057540024941395,
+            0.005013692793213203,
+            0.0014371518987779915,
+            0.0005885357336443556,
+            0.0,
+            0.0012358844104900142,
+            0.0,
+            0.003437226602830243,
+            0.0,
+            0.0023602396538953494,
+            0.0011675506005476243,
+            2.0404266118717325e-09,
+            0.001631141454811894,
+            0.0011676324903759265,
+            0.0019316753629460238,
+            0.0011400257981504264,
+            0.0,
+            0.0011671393631259475,
+            5.577307163073379e-05,
+            0.0,
+            2.7205691593356472e-09,
+            0.0
+          ],
+          "mean_share": 0.0030176179912020395,
+          "max_share": 0.01324711213696795,
+          "min_cosine_to_task_only": 0.9999128185798889,
+          "common_share_of_bonus": 0.27824199649489184
         }
       },
       "training_seconds": 18217.73824429512
@@ -382,6 +677,34 @@ All values below come from persisted outcomes. Missing conditions remain missing
         "generated_tokens": 3249607,
         "responses": 144000
       },
+      "templates": {
+        "fresh": {
+          "responses": 2048,
+          "correct": 158,
+          "legal_wrong": 1805,
+          "correct_subtraction_only": 150,
+          "legal_wrong_subtraction_only": 1550,
+          "bare_valid": 0,
+          "truncated": 0,
+          "legality_reward_share": 0.5332348596750369,
+          "subtraction_solvable_problems": 759,
+          "accuracy_subtraction_solvable": 0.20685111989459815,
+          "accuracy_not_subtraction_solvable": 0.0007757951900698216
+        },
+        "test": {
+          "responses": 2048,
+          "correct": 147,
+          "legal_wrong": 1829,
+          "correct_subtraction_only": 142,
+          "legal_wrong_subtraction_only": 1567,
+          "bare_valid": 0,
+          "truncated": 0,
+          "legality_reward_share": 0.5544104274022431,
+          "subtraction_solvable_problems": 714,
+          "accuracy_subtraction_solvable": 0.20588235294117646,
+          "accuracy_not_subtraction_solvable": 0.0
+        }
+      },
       "training_observations": {
         "responses": 144000,
         "generated_tokens": 3249607,
@@ -394,6 +717,119 @@ All values below come from persisted outcomes. Missing conditions remain missing
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
           "largest_absolute_weight_change": 0.0
+        },
+        "treatment_strength": {
+          "generations_observed": 100,
+          "flat_quality_generations": 0,
+          "generations_with_update": 100,
+          "max_bonus": 0.0,
+          "max_recorded_weight_error": 0.0,
+          "share_by_generation": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mean_share": 0.0,
+          "max_share": 0.0,
+          "min_cosine_to_task_only": 0.9999999999999999,
+          "common_share_of_bonus": null
         }
       },
       "added_training_observations": {
@@ -409,6 +845,100 @@ All values below come from persisted outcomes. Missing conditions remain missing
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
           "largest_absolute_weight_change": 0.0
+        },
+        "treatment_strength": {
+          "generations_observed": 81,
+          "flat_quality_generations": 0,
+          "generations_with_update": 81,
+          "max_bonus": 0.0,
+          "max_recorded_weight_error": 0.0,
+          "share_by_generation": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mean_share": 0.0,
+          "max_share": 0.0,
+          "min_cosine_to_task_only": 0.9999999999999999,
+          "common_share_of_bonus": null
         }
       },
       "training_seconds": 18496.86279273033,

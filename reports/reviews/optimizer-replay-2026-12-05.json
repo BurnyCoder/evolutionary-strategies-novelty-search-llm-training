@@ -1,0 +1,290 @@
+{
+  "checked_at": "2026-12-05T18:56:01.822221+00:00",
+  "scope": "Re-applies recorded candidate_weights with the registered perturbation seeds to the pinned BF16 weights widened to FP32, using FullWeightES.update. Weights only: it does not regenerate responses, rewards, novelty scores or the embedding archive.",
+  "model": {
+    "id": "Qwen/Qwen2.5-0.5B-Instruct",
+    "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+    "elements": 494032768
+  },
+  "hyperparameters": {
+    "seed": 0,
+    "population": 30,
+    "sigma": 0.001,
+    "alpha": 0.0005,
+    "novelty_weight": 1.0
+  },
+  "environment": {
+    "python": "3.12.13",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.14.1+cu130",
+    "cuda_runtime": "13.0",
+    "device": "cuda",
+    "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "multiprocessors": 36
+  },
+  "recorded_environment": {
+    "python": "3.12.13",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "packages": {
+      "torch": "2.14.1+cu130",
+      "transformers": "5.22.2",
+      "sentence-transformers": "6.2.0",
+      "numpy": "2.5.4",
+      "huggingface-hub": "2.4.0"
+    },
+    "cuda_runtime": "13.0",
+    "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "gpu_total_bytes": 8518041600
+  },
+  "same_torch_and_gpu_as_recorded": true,
+  "calibration_smoke_test": {
+    "path": "artifacts\\pilot\\calibration.pt",
+    "file_sha256": "e62db6b81c2eac7988f225cbdfe136b76dc4f2f5895d83655de8936fb322bbab",
+    "identical": true,
+    "tensors": 290,
+    "elements": 494032768,
+    "differing_elements": 0,
+    "max_abs_difference": 0.0,
+    "max_ulp_difference": 0,
+    "replayed_sha256": "2650df178484d4846e0486ad44d93b41004bc15ccecead445f78bd02efc84040",
+    "saved_sha256": "2650df178484d4846e0486ad44d93b41004bc15ccecead445f78bd02efc84040"
+  },
+  "comparisons": [
+    {
+      "label": "pilot main final",
+      "arm": "main",
+      "generation": 19,
+      "role": "endpoint",
+      "path": "D:\\AI\\evolutionary-strategies-novelty-search-llm-training\\independent-restored\\pilot\\main\\checkpoint.pt",
+      "file_sha256": "786ac734ea7760f2448d4e5307177cfdd0e30ad8767489e342673c9e867836b0",
+      "identical": true,
+      "tensors": 290,
+      "elements": 494032768,
+      "differing_elements": 0,
+      "max_abs_difference": 0.0,
+      "max_ulp_difference": 0,
+      "replayed_sha256": "8b32defa33ea3724ae1745fd62388485df3993560a68b0b65324ed0b69ab0c22",
+      "saved_sha256": "8b32defa33ea3724ae1745fd62388485df3993560a68b0b65324ed0b69ab0c22"
+    },
+    {
+      "label": "pilot control final",
+      "arm": "reward_only",
+      "generation": 19,
+      "role": "endpoint",
+      "path": "D:\\AI\\evolutionary-strategies-novelty-search-llm-training\\independent-restored\\pilot\\reward_only\\checkpoint.pt",
+      "file_sha256": "3b367b67a077447ad641da45162fdbd9d804660d54e83d6aadea67218cc426be",
+      "identical": true,
+      "tensors": 290,
+      "elements": 494032768,
+      "differing_elements": 0,
+      "max_abs_difference": 0.0,
+      "max_ulp_difference": 0,
+      "replayed_sha256": "a6b712b89d26f2ece7e784a8ee5ab6008b63338f4a012a2c093a397b4bd13007",
+      "saved_sha256": "a6b712b89d26f2ece7e784a8ee5ab6008b63338f4a012a2c093a397b4bd13007"
+    },
+    {
+      "label": "expired continuation control",
+      "arm": "reward_only",
+      "generation": 31,
+      "role": "intermediate",
+      "path": "D:\\AI\\evolutionary-strategies-novelty-search-llm-training\\independent-restored\\continuation\\restart-parent\\reward_only\\checkpoint.pt",
+      "file_sha256": "9100aed6d5adbb1d06a74be1823ec2ed506ec3c4647919b22c1cff6195e933a1",
+      "identical": true,
+      "tensors": 290,
+      "elements": 494032768,
+      "differing_elements": 0,
+      "max_abs_difference": 0.0,
+      "max_ulp_difference": 0,
+      "replayed_sha256": "486f7ea01fed60b135d1bbf9b5461191c4d4d4eeb07555fdca411193656808d0",
+      "saved_sha256": "486f7ea01fed60b135d1bbf9b5461191c4d4d4eeb07555fdca411193656808d0"
+    },
+    {
+      "label": "expired continuation main",
+      "arm": "main",
+      "generation": 100,
+      "role": "intermediate",
+      "path": "D:\\AI\\evolutionary-strategies-novelty-search-llm-training\\independent-restored\\continuation\\restart-parent\\main\\checkpoint.pt",
+      "file_sha256": "c982a2498d0829f0eb60fefc8793a31063604ed1e9f77cc42a799158296e0c3c",
+      "identical": true,
+      "tensors": 290,
+      "elements": 494032768,
+      "differing_elements": 0,
+      "max_abs_difference": 0.0,
+      "max_ulp_difference": 0,
+      "replayed_sha256": "d1e9c2c8231a9d94aaceb2c6d147404699bab6984bac935e181955e1955c144f",
+      "saved_sha256": "d1e9c2c8231a9d94aaceb2c6d147404699bab6984bac935e181955e1955c144f"
+    },
+    {
+      "label": "continuation main final",
+      "arm": "main",
+      "generation": 100,
+      "role": "endpoint",
+      "path": "D:\\AI\\evolutionary-strategies-novelty-search-llm-training\\independent-restored\\continuation\\main\\checkpoint.pt",
+      "file_sha256": "af6c6687c88cf2a76e2c664938ff09bbe2dde513e6fd005ff0720a71a4028c6f",
+      "identical": true,
+      "tensors": 290,
+      "elements": 494032768,
+      "differing_elements": 0,
+      "max_abs_difference": 0.0,
+      "max_ulp_difference": 0,
+      "replayed_sha256": "d1e9c2c8231a9d94aaceb2c6d147404699bab6984bac935e181955e1955c144f",
+      "saved_sha256": "d1e9c2c8231a9d94aaceb2c6d147404699bab6984bac935e181955e1955c144f"
+    },
+    {
+      "label": "continuation control final",
+      "arm": "reward_only",
+      "generation": 100,
+      "role": "endpoint",
+      "path": "D:\\AI\\evolutionary-strategies-novelty-search-llm-training\\independent-restored\\continuation\\reward_only\\checkpoint.pt",
+      "file_sha256": "927b2c36999861852a4cb13c01e2f49db1db02cd9b4cbc2dc1779471678c8a8d",
+      "identical": true,
+      "tensors": 290,
+      "elements": 494032768,
+      "differing_elements": 0,
+      "max_abs_difference": 0.0,
+      "max_ulp_difference": 0,
+      "replayed_sha256": "2f3ac71584300541d9d2c9b56ab48b9b58e800522672f328f6b7a2bc31dc54a2",
+      "saved_sha256": "2f3ac71584300541d9d2c9b56ab48b9b58e800522672f328f6b7a2bc31dc54a2"
+    }
+  ],
+  "negative_controls": [
+    {
+      "name": "swapped arm coefficients",
+      "replayed_stream": "reward_only",
+      "generation": 19,
+      "compared_with": "D:\\AI\\evolutionary-strategies-novelty-search-llm-training\\independent-restored\\pilot\\main\\checkpoint.pt",
+      "expected_identical": false,
+      "scope": "all tensors",
+      "file_sha256": "786ac734ea7760f2448d4e5307177cfdd0e30ad8767489e342673c9e867836b0",
+      "identical": false,
+      "tensors": 290,
+      "elements": 494032768,
+      "differing_elements": 494031280,
+      "max_abs_difference": 0.0009674746543169022,
+      "max_ulp_difference": 1940795216,
+      "replayed_sha256": "a6b712b89d26f2ece7e784a8ee5ab6008b63338f4a012a2c093a397b4bd13007",
+      "saved_sha256": "8b32defa33ea3724ae1745fd62388485df3993560a68b0b65324ed0b69ab0c22"
+    },
+    {
+      "name": "swapped arm coefficients",
+      "replayed_stream": "main",
+      "generation": 19,
+      "compared_with": "D:\\AI\\evolutionary-strategies-novelty-search-llm-training\\independent-restored\\pilot\\reward_only\\checkpoint.pt",
+      "expected_identical": false,
+      "scope": "all tensors",
+      "file_sha256": "3b367b67a077447ad641da45162fdbd9d804660d54e83d6aadea67218cc426be",
+      "identical": false,
+      "tensors": 290,
+      "elements": 494032768,
+      "differing_elements": 494031280,
+      "max_abs_difference": 0.0009674746543169022,
+      "max_ulp_difference": 1940795216,
+      "replayed_sha256": "8b32defa33ea3724ae1745fd62388485df3993560a68b0b65324ed0b69ab0c22",
+      "saved_sha256": "a6b712b89d26f2ece7e784a8ee5ab6008b63338f4a012a2c093a397b4bd13007"
+    },
+    {
+      "name": "swapped arm coefficients",
+      "replayed_stream": "reward_only",
+      "generation": 100,
+      "compared_with": "D:\\AI\\evolutionary-strategies-novelty-search-llm-training\\independent-restored\\continuation\\main\\checkpoint.pt",
+      "expected_identical": false,
+      "scope": "all tensors",
+      "file_sha256": "af6c6687c88cf2a76e2c664938ff09bbe2dde513e6fd005ff0720a71a4028c6f",
+      "identical": false,
+      "tensors": 290,
+      "elements": 494032768,
+      "differing_elements": 494032466,
+      "max_abs_difference": 0.005065593868494034,
+      "max_ulp_difference": 1982861936,
+      "replayed_sha256": "2f3ac71584300541d9d2c9b56ab48b9b58e800522672f328f6b7a2bc31dc54a2",
+      "saved_sha256": "d1e9c2c8231a9d94aaceb2c6d147404699bab6984bac935e181955e1955c144f"
+    },
+    {
+      "name": "swapped arm coefficients",
+      "replayed_stream": "main",
+      "generation": 100,
+      "compared_with": "D:\\AI\\evolutionary-strategies-novelty-search-llm-training\\independent-restored\\continuation\\reward_only\\checkpoint.pt",
+      "expected_identical": false,
+      "scope": "all tensors",
+      "file_sha256": "927b2c36999861852a4cb13c01e2f49db1db02cd9b4cbc2dc1779471678c8a8d",
+      "identical": false,
+      "tensors": 290,
+      "elements": 494032768,
+      "differing_elements": 494032466,
+      "max_abs_difference": 0.005065593868494034,
+      "max_ulp_difference": 1982861936,
+      "replayed_sha256": "d1e9c2c8231a9d94aaceb2c6d147404699bab6984bac935e181955e1955c144f",
+      "saved_sha256": "2f3ac71584300541d9d2c9b56ab48b9b58e800522672f328f6b7a2bc31dc54a2"
+    },
+    {
+      "name": "wrong perturbation seed (seed + 1)",
+      "replayed_stream": "main_wrong_seed",
+      "generation": 19,
+      "compared_with": "D:\\AI\\evolutionary-strategies-novelty-search-llm-training\\independent-restored\\pilot\\main\\checkpoint.pt",
+      "expected_identical": false,
+      "scope": "all tensors",
+      "file_sha256": "786ac734ea7760f2448d4e5307177cfdd0e30ad8767489e342673c9e867836b0",
+      "identical": false,
+      "tensors": 290,
+      "elements": 494032768,
+      "differing_elements": 494032318,
+      "max_abs_difference": 0.0033841803669929504,
+      "max_ulp_difference": 1971374251,
+      "replayed_sha256": "aed14c0880650a33ee943cfc99fcbfaa90927146694a86440602aa92b5b2ef3e",
+      "saved_sha256": "8b32defa33ea3724ae1745fd62388485df3993560a68b0b65324ed0b69ab0c22"
+    },
+    {
+      "name": "one-ULP change to one initial element",
+      "replayed_stream": "main",
+      "generation": 19,
+      "compared_with": "D:\\AI\\evolutionary-strategies-novelty-search-llm-training\\independent-restored\\pilot\\main\\checkpoint.pt",
+      "expected_identical": false,
+      "scope": "model.layers.0.self_attn.q_proj.weight only; the other tensors equal the unperturbed main replay",
+      "identical": false,
+      "tensors": 1,
+      "elements": 802816,
+      "differing_elements": 1,
+      "max_abs_difference": 2.3283064365386963e-10,
+      "max_ulp_difference": 1,
+      "replayed_sha256": "3fa432ba6ffe21afb4ab46cc1f8282754ed4c1e6de069e01c5c49276f8bbcc53",
+      "saved_sha256": "c9e7fc2001dd6095cf070f462e6e560f43b9fad1ab004b326244e91f2f3c5e1c"
+    }
+  ],
+  "parameter_space": {
+    "pilot": {
+      "generations": 19,
+      "displacement_cosine": 0.9160573365452742,
+      "coefficient_cumulative_cosine": 0.9160669257356676,
+      "displacement_norm": {
+        "main": 8.84860992638188,
+        "reward_only": 8.84427728421381
+      },
+      "predicted_norm_from_coefficients": {
+        "main": 8.848664516570077,
+        "reward_only": 8.8443077887358
+      },
+      "norm_ratio": {
+        "main": 0.9999938306861905,
+        "reward_only": 0.9999965509429658
+      }
+    },
+    "continuation": {
+      "generations": 100,
+      "displacement_cosine": 0.6087920095871555,
+      "coefficient_cumulative_cosine": 0.608756535454357,
+      "displacement_norm": {
+        "main": 20.297340721700483,
+        "reward_only": 20.29120302887725
+      },
+      "predicted_norm_from_coefficients": {
+        "main": 20.296212393437504,
+        "reward_only": 20.290232849764436
+      },
+      "norm_ratio": {
+        "main": 1.0000555930456927,
+        "reward_only": 1.0000478150802898
+      }
+    }
+  },
+  "seconds": 1216.3494632000002
+}

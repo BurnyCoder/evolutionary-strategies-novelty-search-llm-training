@@ -30,3 +30,16 @@ def test_only_exact_new_pdf_storage_rule_is_allowed():
         module.check_storage_rule(before, rule)
     with pytest.raises(ValueError, match='storage rules'):
         module.check_storage_rule(before, before + rule + '*.pt text\n')
+
+
+def test_each_correction_chains_from_the_previous_receipt():
+    spec = importlib.util.spec_from_file_location('publish_corrections', Path('scripts/publish_corrections.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.plan_for('2026-11-12')['prior'] is None
+    assert module.plan_for('2026-11-26')['evidence'] == ('registered-rule-evidence-2026-11-26.json',)
+    latest = module.plan_for('2026-12-05')
+    assert latest['prior'] == 'reports/reviews/publication-2026-11-26.json' and Path(latest['prior']).is_file()
+    assert all(name.endswith('-2026-12-05.json') for name in latest['evidence'])
+    with pytest.raises(ValueError, match='No correction plan'):
+        module.plan_for('2026-12-06')

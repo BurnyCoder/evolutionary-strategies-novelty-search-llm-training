@@ -23,7 +23,7 @@ This restores the public releases, not every historical local working file. The 
 uv run novelty-es verify --pilot-dir artifacts/restored/pilot --continuation-dir artifacts/restored/continuation --data-dir data --fresh-dir data/continuation --output-root output/verification
 ```
 
-All input and output paths are explicit. The verifier rejects overlapping output/input trees, hashes the inputs before and after, regrades saved responses using an independent exact arithmetic parser, verifies evaluation coverage and dataset separation, reconciles training records and coefficients, recomputes the primary intervals, and compares exported tensors with the saved masters. It constructs no model. Historical audit success flags are not its inputs. Missing generation-zero tensors and missing intermediate embeddings are reported as evidence gaps.
+All input and output paths are explicit. The verifier rejects overlapping output/input trees, hashes the inputs before and after, regrades saved responses using an independent exact arithmetic parser, verifies evaluation coverage and dataset separation, reconciles training records and coefficients, recomputes the primary intervals, and compares exported tensors with the saved masters. It constructs no model. Historical audit success flags are not its inputs. Missing generation-zero tensors and missing intermediate embeddings are reported as evidence gaps. The separate GPU [optimizer replay](../reports/reviews/optimizer-replay-2026-12-05.json) (`scripts/replay_updates.py`) checks the weight trajectory from the pinned start; it does not recover the embeddings.
 
 ## Reproduce the independent scientific audit
 
