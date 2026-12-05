@@ -21,6 +21,7 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
+from novelty_es.data import grade
 from novelty_es.novelty import CorrectMemory
 from novelty_es.optimizer import z_scores
 
@@ -42,11 +43,50 @@ def reference(repository: str, revision: str, source: str, license_name: str, na
     return module, {"repository": repository, "revision": revision, "files": files}
 
 
+# Fixed answers to one fresh-set problem (numbers 44, 7, 29; target 80), chosen to separate the two reward rules.
+COUNTDOWN_CASES = {
+    "tagged correct": "<answer>44 + 29 + 7</answer>",
+    "bare correct": "44 + 29 + 7",
+    "reasoning then correct": "add all three</think>\n<answer>44 + 29 + 7</answer>",
+    "tagged legal miss": "<answer>44 - (7 - 29)</answer>",
+    "two answer blocks, last correct": "<answer>44 - 7</answer><answer>44 + 29 + 7</answer>",
+    "tagged wrong numbers": "<answer>44 + 36</answer>",
+}
+
+
+def countdown_differences(output: Path) -> None:
+    """Score fixed answers with ES at Scale's pinned Countdown reward and with this project's reward.
+
+    The upstream function is called exactly as its trainer does (countdown_reward_fn, L78-111);
+    its prompt ends with <think>, which the function prepends before format scoring.
+    """
+    upstream, provenance = reference(
+        "VsonicV/es-at-scale", "574a9d134da1ffce2a8bb812019899e5c96b588a",
+        "es_at_scale/reward_function/countdown_grader.py", "LICENSE.txt", "es_at_scale_countdown",
+    )
+    numbers, target = [44, 7, 29], 80
+    cases = {
+        name: {"response": text, "es_at_scale_reward": upstream.countdown_reward_fn(text, {"numbers": numbers, "target": target})[1],
+               "this_project_reward": grade(text, numbers, target).reward}
+        for name, text in COUNTDOWN_CASES.items()
+    }
+    result = {"timestamp": datetime.now(timezone.utc).isoformat(), "numbers": numbers, "target": target,
+              "cases": cases, "source": provenance,
+              "scope": "Reward functions on fixed strings only; prompts, token budgets and data also differ (docs/source-conformance.md)."}
+    output.parent.mkdir(exist_ok=True, parents=True)
+    output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(json.dumps(cases, indent=2))
+
+
 def main():
     """Compare common nonempty-memory cases; dedicated unit tests cover empty history."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("reports/source-conformance.json"))
+    parser.add_argument("--countdown-output", type=Path, help="Only compare the pinned Countdown reward on fixed answers")
     args = parser.parse_args()
+    if args.countdown_output:
+        countdown_differences(args.countdown_output)
+        return
     torch.set_num_threads(1)
     extra, extra_provenance = reference(
         "allen4747/extra", "ea53e68036356f8f276e261e886fbbc102633be3",

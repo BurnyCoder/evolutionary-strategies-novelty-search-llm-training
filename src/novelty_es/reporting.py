@@ -565,7 +565,10 @@ def dynamics_description(summary: dict) -> str:
         f"Post-hoc dose check: the novelty term supplied on average {100 * strength['mean_share']:.2f}% "
         f"(maximum {100 * strength['max_share']:.2f}%) of the norm of each applied main-arm coefficient vector, "
         f"and the largest per-candidate bonus was {strength['max_bonus']:.4f} in z-score units. "
-        "Both arms use the same perturbation seeds, so coefficient cosines approximate update-direction cosines. "
+        + (f"A share of {100 * strength['common_share_of_bonus']:.0f}% of the novelty term's norm was common to all candidates; "
+           "in ES a shared bonus adds a zero-mean random direction with no expected gradient signal. "
+           if strength.get("common_share_of_bonus") is not None else "")
+        + "Both arms use the same perturbation seeds, so coefficient cosines approximate update-direction cosines. "
         f"The arms' coefficients first differ at generation {divergence['first_differing_generation']}; "
         f"their cosine is {divergence['final_cosine']:.2f} at generation {divergence['generations']} "
         f"and {divergence['cumulative_cosine']:.2f} for the cumulative displacement. "

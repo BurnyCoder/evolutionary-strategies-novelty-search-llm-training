@@ -1,0 +1,56 @@
+{
+  "timestamp": "2026-12-05T18:35:53.211761+00:00",
+  "numbers": [
+    44,
+    7,
+    29
+  ],
+  "target": 80,
+  "cases": {
+    "tagged correct": {
+      "response": "<answer>44 + 29 + 7</answer>",
+      "es_at_scale_reward": 1.05,
+      "this_project_reward": 1.0
+    },
+    "bare correct": {
+      "response": "44 + 29 + 7",
+      "es_at_scale_reward": 0.0,
+      "this_project_reward": 1.0
+    },
+    "reasoning then correct": {
+      "response": "add all three</think>\n<answer>44 + 29 + 7</answer>",
+      "es_at_scale_reward": 1.1,
+      "this_project_reward": 1.0
+    },
+    "tagged legal miss": {
+      "response": "<answer>44 - (7 - 29)</answer>",
+      "es_at_scale_reward": 0.05,
+      "this_project_reward": 0.1
+    },
+    "two answer blocks, last correct": {
+      "response": "<answer>44 - 7</answer><answer>44 + 29 + 7</answer>",
+      "es_at_scale_reward": 1.05,
+      "this_project_reward": 0.0
+    },
+    "tagged wrong numbers": {
+      "response": "<answer>44 + 36</answer>",
+      "es_at_scale_reward": 0.05,
+      "this_project_reward": 0.0
+    }
+  },
+  "source": {
+    "repository": "VsonicV/es-at-scale",
+    "revision": "574a9d134da1ffce2a8bb812019899e5c96b588a",
+    "files": {
+      "es_at_scale/reward_function/countdown_grader.py": {
+        "url": "https://raw.githubusercontent.com/VsonicV/es-at-scale/574a9d134da1ffce2a8bb812019899e5c96b588a/es_at_scale/reward_function/countdown_grader.py",
+        "sha256": "920719bad208386f03fffe5f6a658ee60e9bac7faf350a7a7dbb45c118aefd98"
+      },
+      "LICENSE.txt": {
+        "url": "https://raw.githubusercontent.com/VsonicV/es-at-scale/574a9d134da1ffce2a8bb812019899e5c96b588a/LICENSE.txt",
+        "sha256": "b89ba927cc6af870cbe121de8dfe8c39e352cc3b9386fc315adb0f5a756840d8"
+      }
+    }
+  },
+  "scope": "Reward functions on fixed strings only; prompts, token budgets and data also differ (docs/source-conformance.md)."
+}
