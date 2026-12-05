@@ -1,0 +1,96 @@
+{
+  "checked_at": "2026-12-05T20:01:37.262244+00:00",
+  "github_revision": "1ab8766d41714079a4c683b734fef094c179f5b2",
+  "pull_request": "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/pull/29",
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/1ab8766d41714079a4c683b734fef094c179f5b2/docs/site/index.html",
+      "bytes": 16216,
+      "sha256": "569fa3c8af250f83292d7e10da0bcc2ee6d6c33e30dd2c08a9f50166a7d865e0"
+    },
+    {
+      "url": "https://burnycoder.github.io/evolutionary-strategies-novelty-search-llm-training/index.html?revision=1ab8766d41714079a4c683b734fef094c179f5b2",
+      "bytes": 16216,
+      "sha256": "569fa3c8af250f83292d7e10da0bcc2ee6d6c33e30dd2c08a9f50166a7d865e0"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/1ab8766d41714079a4c683b734fef094c179f5b2/docs/site/status.json",
+      "bytes": 205177,
+      "sha256": "e2d507cdb892e35d3498d9d3749ca1fb7400b7f59384ea690d790b83621789da"
+    },
+    {
+      "url": "https://burnycoder.github.io/evolutionary-strategies-novelty-search-llm-training/status.json?revision=1ab8766d41714079a4c683b734fef094c179f5b2",
+      "bytes": 205177,
+      "sha256": "e2d507cdb892e35d3498d9d3749ca1fb7400b7f59384ea690d790b83621789da"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/1ab8766d41714079a4c683b734fef094c179f5b2/docs/site/continuation-seed0-gen100/index.html",
+      "bytes": 16216,
+      "sha256": "569fa3c8af250f83292d7e10da0bcc2ee6d6c33e30dd2c08a9f50166a7d865e0"
+    },
+    {
+      "url": "https://burnycoder.github.io/evolutionary-strategies-novelty-search-llm-training/continuation-seed0-gen100/index.html?revision=1ab8766d41714079a4c683b734fef094c179f5b2",
+      "bytes": 16216,
+      "sha256": "569fa3c8af250f83292d7e10da0bcc2ee6d6c33e30dd2c08a9f50166a7d865e0"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/1ab8766d41714079a4c683b734fef094c179f5b2/docs/site/continuation-seed0-gen100/status.json",
+      "bytes": 708209,
+      "sha256": "a10a20f9b3dec65916821810918086398ab94abadeb3a45418661d980f0b1778"
+    },
+    {
+      "url": "https://burnycoder.github.io/evolutionary-strategies-novelty-search-llm-training/continuation-seed0-gen100/status.json?revision=1ab8766d41714079a4c683b734fef094c179f5b2",
+      "bytes": 708209,
+      "sha256": "a10a20f9b3dec65916821810918086398ab94abadeb3a45418661d980f0b1778"
+    }
+  ],
+  "served_pages_match_github": true,
+  "workflow_runs": [
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-05T20:00:43Z",
+      "databaseId": 47562850116,
+      "event": "workflow_dispatch",
+      "headSha": "1ab8766d41714079a4c683b734fef094c179f5b2",
+      "name": "Publish research results",
+      "url": "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/actions/runs/47562850116"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-05T19:57:45Z",
+      "databaseId": 47562571387,
+      "event": "push",
+      "headSha": "1ab8766d41714079a4c683b734fef094c179f5b2",
+      "name": "Core scientific invariants",
+      "url": "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/actions/runs/47562571387"
+    },
+    {
+      "conclusion": "failure",
+      "createdAt": "2026-12-05T19:57:45Z",
+      "databaseId": 47562571770,
+      "event": "push",
+      "headSha": "1ab8766d41714079a4c683b734fef094c179f5b2",
+      "name": "Publish research results",
+      "url": "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/actions/runs/47562571770"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-05T19:55:40Z",
+      "databaseId": 47562381370,
+      "event": "pull_request",
+      "headSha": "1aebd1f00551ab1dcc294a4f9a7155634cb02e71",
+      "name": "Core scientific invariants",
+      "url": "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/actions/runs/47562381370"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-05T19:55:38Z",
+      "databaseId": 47562379118,
+      "event": "push",
+      "headSha": "1aebd1f00551ab1dcc294a4f9a7155634cb02e71",
+      "name": "Core scientific invariants",
+      "url": "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/actions/runs/47562379118"
+    }
+  ],
+  "note": "The push-triggered Pages run failed at deploy-pages ('Deployment failed, try again later'); its re-run found two github-pages artifacts. A fresh workflow_dispatch run of the same merge commit deployed successfully."
+}
