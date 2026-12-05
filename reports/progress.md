@@ -23,6 +23,6 @@ Errors this audit found in its own first drafts, all fixed before publication:
 - The first common-bonus wording said a shared bonus carries no expected signal. Because the shared part is the population mean of the candidates' own bonuses, it carries 1/N of the expected novelty update.
 - A cited book URL now serves only a link-update notice, so the stable first-edition URL is cited instead. The first architecture diagram had arrows crossing boxes and was redrawn.
 
-Regenerating both releases changed no previously recorded value; only new analyses and the report date differ.
+Regenerating both releases changed no previously recorded value; only new analyses and the report date differ. `novelty-es verify` found the source files unchanged and the reused evaluations matching ([record](reviews/verification-2026-12-05.json)). The release verifier matched every staged estimate, interval, example and resource count, and the hashes of the committed papers ([record](reviews/presentations-2026-12-05.json)).
 
 Remaining: merge, then publish dated Hub cards and receipts. Planned studies (placebo novelty, larger registered γ, more seed pairs, no-legality-credit ablation) are not started and need new registrations.
