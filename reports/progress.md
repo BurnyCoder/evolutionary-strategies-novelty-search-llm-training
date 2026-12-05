@@ -28,3 +28,15 @@ Regenerating both releases changed no previously recorded value; only new analys
 Published: [pull request 29](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/pull/29) was merged after CI passed. The [Hub receipt](reviews/publication-2026-12-05.json) records the six documentation-only commits, with matching remote hashes and every predecessor file unchanged. The [deployment receipt](reviews/deployment-2026-12-05.json) shows that both served dashboards match the merge commit byte for byte; the push-triggered Pages deploy failed transiently and a fresh dispatch of the same commit succeeded. The [citation check](reviews/citations-2026-12-05.json) finds no missing local link. The only unreachable URL is the Hoenig & Heisey DOI, which returns 403 to scripts; Crossref resolves it to *The American Statistician* 55:19–24 (2001).
 
 Planned studies (placebo novelty, larger registered γ, more seed pairs, no-legality-credit ablation) are not started and need new registrations.
+
+# Plan-completion check, 2026-12-06
+
+Every step of the 2026-12-05 plan was checked against the repository, the papers and the published copies. Two items were missing and are now done:
+- The plan asked that the in-repository bootstrap implementations be shown to agree. [`scripts/compare_bootstraps.py`](../scripts/compare_bootstraps.py) runs all five copies on the raw records. Every one gives the recorded interval exactly ([record](reviews/bootstrap-agreement-2026-12-06.json)).
+- The plan asked for shared axes in the divergence figure. Both dynamics panels now share one generation axis.
+
+The replay sentence also now names the intermediate checkpoints it matched. Both releases were regenerated with `SOURCE_DATE_EPOCH` set to 2026-12-06. Only the report date, the replay sentence, the review's statistics paragraph and revision note, and the dynamics figures changed; no recorded value changed. The release verifier matched every staged estimate, interval, example, resource count and committed paper hash ([record](reviews/presentations-2026-12-06.json)). It reused the 2026-12-05 `novelty-es verify` record, because neither the inputs nor the verification code changed. No training, resumed training or model inference was run.
+
+Intentional deviations from the plan text:
+- The figure file is `dynamics.png`, not `divergence.png`: one figure shows both the dose and the divergence.
+- `audit_reporting.DATE` stays 2026-11-26, and the evidence-gap wording in `verification.py` was kept because it is still accurate.
