@@ -3337,7 +3337,7 @@
   "historical_audit_fields": "Excluded from this reanalysis. See the immutable original releases for historical assertions.",
   "novelty_weight": 1.0,
   "finding": "The directional improvement hypothesis was not supported in this seed: main accuracy did not exceed reward-only ES. The paired interval includes zero, so this does not establish a performance difference.",
-  "generated_at": "2026-12-05T00:00:00+00:00",
+  "generated_at": "2026-12-06T00:00:00+00:00",
   "interval_scope": "Problem uncertainty conditional on one training seed; excludes seed variability.",
   "interval_caveat": "Percentile bootstrap intervals can collapse at observed boundaries or when paired outcomes are identical. A zero-width interval does not prove zero population error or equivalence on unseen problems.",
   "discordance": {

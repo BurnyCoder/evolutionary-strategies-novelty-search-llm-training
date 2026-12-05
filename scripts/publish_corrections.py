@@ -58,6 +58,10 @@ PLANS = {
                        prior='reports/reviews/publication-2026-11-26.json',
                        evidence=('optimizer-replay-2026-12-05.json', 'independent-checks-2026-12-05.json',
                                  'countdown-reward-differences-2026-12-05.json')),
+    # The revised review is republished with the record that its 2026-12-06 revision adds.
+    '2026-12-06': dict(folder='reports/reviews', article='neurips-review-2026-12-05.md',
+                       prior='reports/reviews/publication-2026-12-05.json',
+                       evidence=('bootstrap-agreement-2026-12-06.json',)),
 }
 
 

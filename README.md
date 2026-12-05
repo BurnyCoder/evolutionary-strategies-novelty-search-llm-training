@@ -125,15 +125,16 @@ Each generation evaluates independent seeded Gaussian candidates. Task rewards a
 
 Technologies: Python, PyTorch, Transformers, Sentence Transformers, NumPy, a standard-library local HTTP dashboard, Matplotlib, and ReportLab. The default pipeline is `prepare → calibrate → original → main → reward-only → held-out evaluation → report`. Details, deviations and experiment outcomes live in `docs/` and `reports/` rather than duplicated prose. See [NOTICE](NOTICE) for adapted code attribution and [LICENSE](LICENSE) for source terms.
 
-## Audit tools (2026-12-05)
+## Audit tools (2026-12-05, extended 2026-12-06)
 
 ```powershell
 uv run python scripts/replay_updates.py --pilot-dir artifacts/restored/pilot --continuation-dir artifacts/restored/continuation --calibration artifacts/pilot/calibration.pt --output reports/reviews/optimizer-replay-2026-12-05.json
 uv run python scripts/recompute_headlines.py --pilot-dir artifacts/restored/pilot --continuation-dir artifacts/restored/continuation --data-dir data --fresh-dir data/continuation --output reports/reviews/independent-checks-2026-12-05.json
 uv run python scripts/audit_upstream.py --countdown-output reports/reviews/countdown-reward-differences-2026-12-05.json
+uv run python scripts/compare_bootstraps.py --pilot-dir artifacts/restored/pilot --continuation-dir artifacts/restored/continuation --output reports/reviews/bootstrap-agreement-2026-12-06.json
 ```
 
-The replay needs the GPU and PyTorch build recorded in `experiment.json` for bitwise agreement; it performs element-wise updates only, with no model inference. The recomputation imports nothing from `novelty_es`. `report-all` then writes the [review](reports/reviews/neurips-review-2026-12-05.md) from these records. The calibration file exists only in the original run directory.
+The replay needs the GPU and PyTorch build recorded in `experiment.json` for bitwise agreement; it performs element-wise updates only, with no model inference. The recomputation imports nothing from `novelty_es`. The bootstrap comparison runs all five copies of the registered paired bootstrap in the repository, including the one in the recomputation, on the raw records, and compares them with the recorded intervals. `report-all` then writes the [review](reports/reviews/neurips-review-2026-12-05.md) from these records. The calibration file exists only in the original run directory.
 
 ## Next steps
 
