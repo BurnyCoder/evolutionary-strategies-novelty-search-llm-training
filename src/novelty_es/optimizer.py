@@ -35,7 +35,11 @@ def candidate_weights(quality: list[float] | torch.Tensor, novelty: list[float] 
     """Apply ExTra's ordering to ES: normalize task quality, then add raw novelty.
 
     The population replaces GRPO's rollout group; this is an ES/ExTra adaptation.
-    Do not re-center or rank the result: doing so would remove a common bonus.
+    The sum is not re-centered or ranked, as in ExTra Eq. 2. In ES the part of the bonus
+    shared by all N candidates (its population mean c) adds c * sum_i eps_i to the update.
+    Because eps_i is independent of the other candidates' bonuses, the expectation of that
+    term is 1/N of the novelty term's expected update; the rest is variance. Between-candidate
+    novelty differences carry the remaining (N - 1)/N (audit note, 2026-12-05).
     """
     normalized = z_scores(quality)
     bonus = torch.as_tensor(novelty, dtype=torch.float32)
@@ -63,6 +67,20 @@ class FullWeightES:
         }
         self.sigma, self.alpha = sigma, alpha
         self.noise_device = torch.device(noise_device)
+
+    @classmethod
+    def from_master(cls, master: dict[str, torch.Tensor], sigma: float, alpha: float, noise_device: str) -> FullWeightES:
+        """Model-free optimizer over FP32 masters, used to replay recorded updates (scripts/replay_updates.py).
+
+        update() reads only master names, shapes, seeds and coefficients, so a replay runs the
+        training arithmetic unchanged. reconstruct() needs inference tensors and is unavailable here.
+        """
+        optimizer = cls.__new__(cls)
+        optimizer.parameters = {}
+        optimizer.master = {name: tensor.detach().to(device="cpu", dtype=torch.float32).clone() for name, tensor in master.items()}
+        optimizer.sigma, optimizer.alpha = sigma, alpha
+        optimizer.noise_device = torch.device(noise_device)
+        return optimizer
 
     def noise(self, name: str, shape: torch.Size, seed: int) -> torch.Tensor:
         """Hash tensor name into a stream seed; regenerate identical layer noise on demand."""
