@@ -52,6 +52,10 @@ def main() -> None:
                 report(directory, args.output_root, staged=True, audit=audit)
             if evidence:
                 write_review(source, args.output_root)
+            from .neurips_review import write_neurips_review
+
+            if not write_neurips_review(args.output_root):
+                print("The 2026-12-05 review needs its dated replay, recomputation and reward records; skipped.")
         return
     config = json.loads(args.config.read_text(encoding="utf-8"))
     if args.command == "prepare":

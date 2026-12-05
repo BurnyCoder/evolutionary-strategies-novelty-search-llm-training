@@ -48,13 +48,39 @@ def check_storage_rule(before, after, date='2026-11-12'):
     return rule.strip()
 
 
+# Each dated correction names its report, the receipt of the revisions it builds on, and extra evidence.
+PLANS = {
+    '2026-11-12': dict(folder='reports', article='independent-corrections-2026-11-12.md', prior=None, evidence=()),
+    '2026-11-26': dict(folder='reports/reviews', article='scientific-audit-2026-11-26.md',
+                       prior='reports/publication-corrections-2026-11-12.json',
+                       evidence=('registered-rule-evidence-2026-11-26.json',)),
+    '2026-12-05': dict(folder='reports/reviews', article='neurips-review-2026-12-05.md',
+                       prior='reports/reviews/publication-2026-11-26.json',
+                       evidence=('optimizer-replay-2026-12-05.json', 'independent-checks-2026-12-05.json',
+                                 'countdown-reward-differences-2026-12-05.json')),
+}
+
+
+def plan_for(date):
+    """Return the publication plan for a dated correction; later dates chain from the previous receipt."""
+    if date not in PLANS:
+        raise ValueError(f'No correction plan for {date}')
+    return PLANS[date]
+
+
+def staged(release_dir, relative):
+    """Prefer the regenerated release copy of a file and fall back to the committed repository copy."""
+    candidate = release_dir / relative
+    return candidate if candidate.is_file() else Path(relative)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--release-dir', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cache-dir', type=Path, help='Use a short writable path on Windows for revision verification downloads.')
     parser.add_argument('--publish', action='store_true')
-    parser.add_argument('--date', choices=['2026-11-12','2026-11-26'], default='2026-11-12')
+    parser.add_argument('--date', choices=sorted(PLANS), default='2026-11-12')
     args = parser.parse_args()
     load_dotenv()
     from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download
@@ -64,12 +90,11 @@ def main():
     api = HfApi()
     hub_report = args.release_dir / 'huggingface/correction-report.md'
     hub_report.parent.mkdir(parents=True, exist_ok=True)
-    latest = args.date == '2026-11-26'
-    folder = 'reports/reviews' if latest else 'reports'
-    article = f'scientific-audit-{args.date}.md' if latest else f'independent-corrections-{args.date}.md'
-    hub_report.write_text(portable_report((args.release_dir / folder / article).read_text(encoding='utf-8'), folder), encoding='utf-8')
-    prior = {r['repo_id']:r['revision'] for r in json.loads(
-        Path('reports/publication-corrections-2026-11-12.json').read_text())['repositories']} if latest else {}
+    plan = plan_for(args.date)
+    folder, latest = plan['folder'], plan['prior'] is not None
+    hub_report.write_text(portable_report(staged(args.release_dir, f"{folder}/{plan['article']}").read_text(encoding='utf-8'), folder),
+                          encoding='utf-8')
+    prior = {r['repo_id']: r['revision'] for r in json.loads(Path(plan['prior']).read_text())['repositories']} if latest else {}
     receipt = dict(date=datetime.now(timezone.utc).isoformat(), mode='publish' if args.publish else 'read-only plan',
                    changed_scope='Documentation only; predecessor evidence, checkpoints and weights are preserved.', repositories=[])
     for slug, original_file in (('pilot', 'publication.json'),
@@ -91,7 +116,8 @@ def main():
                 f'corrections/{args.date}/paper.pdf': args.release_dir / f'output/pdf/novelty-es-{slug}.pdf',
             }
             if latest:
-                files[f'corrections/{args.date}/registered-rule-evidence.json'] = args.release_dir / folder / f'registered-rule-evidence-{args.date}.json'
+                for name in plan['evidence']:
+                    files[f"corrections/{args.date}/{name.replace(f'-{args.date}', '')}"] = staged(args.release_dir, f'{folder}/{name}')
                 original_info = api.repo_info(repo_id,repo_type=kind,revision=original['revisions'][role],files_metadata=True)
                 for name, signature in file_signature(original_info).items():
                     if name not in {'.gitattributes','README.md'} and before.get(name) != signature:
