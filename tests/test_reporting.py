@@ -247,3 +247,24 @@ def test_dose_divergence_and_answer_forms_are_generated_from_records(tmp_path):
     assert "1 of 1 correct main answers" in forms and "1 of 1 legal but wrong" in forms
     assert "cannot settle whether novelty helps" in outcome_description(summary)
     assert paper_title(summary).endswith("Seed-Zero Pilot")
+
+
+def test_replay_description_reports_matches_controls_and_limits(tmp_path, monkeypatch):
+    """The replay sentence appears only with a record and never claims more than a weight-only end-state check."""
+    from novelty_es import reporting
+
+    monkeypatch.setattr(reporting, "REPLAY_EVIDENCE", tmp_path / "replay.json")
+    assert reporting.replay_description() == ""
+    endpoint = {"role": "endpoint", "identical": True}
+    controls = [{"name": "swapped arm coefficients", "identical": False},
+                {"name": "wrong perturbation seed (seed + 1)", "identical": False}]
+    atomic_json(tmp_path / "replay.json", {"comparisons": [endpoint, endpoint, {"role": "intermediate", "identical": True}],
+                                           "negative_controls": controls})
+    text = reporting.replay_description()
+    assert "reproduced 2 of 2 saved final FP32 masters" in text
+    assert "all 2 negative controls (swapped arm coefficients, wrong perturbation seed) failed" in text
+    assert "inferred from the end states" in text and "archive trajectory remains unavailable" in text
+    atomic_json(tmp_path / "replay.json", {"comparisons": [endpoint, {"role": "endpoint", "identical": False}],
+                                           "negative_controls": [{"name": "swapped arm coefficients", "identical": True}]})
+    text = reporting.replay_description()
+    assert "reproduced 1 of 2" in text and "unexpectedly matched" in text and "inferred" not in text

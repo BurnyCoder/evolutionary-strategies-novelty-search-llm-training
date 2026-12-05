@@ -424,7 +424,8 @@ def model_description(summary: dict) -> str:
         f"{architecture['num_attention_heads']} query heads and {architecture['num_key_value_heads']} key/value heads; "
         f"{audit['parameter_elements']:,} unique parameter elements in {audit['unique_tensors']} tensors. "
         "Architecture comes from the exported config; counts come from its safetensors headers. "
-        "This does not establish historical generation-zero tensor equality."
+        + ("Initialization is checked separately by the optimizer replay." if replay_description() else
+           "This does not establish historical generation-zero tensor equality.")
     )
 
 
@@ -566,7 +567,7 @@ def dynamics_description(summary: dict) -> str:
         f"(maximum {100 * strength['max_share']:.2f}%) of the norm of each applied main-arm coefficient vector, "
         f"and the largest per-candidate bonus was {strength['max_bonus']:.4f} in z-score units. "
         + (f"A share of {100 * strength['common_share_of_bonus']:.0f}% of the novelty term's norm was common to all candidates; "
-           "in ES a shared bonus adds a zero-mean random direction with no expected gradient signal. "
+           "in ES that shared part carries only 1/N of the novelty term's expected update and otherwise adds variance. "
            if strength.get("common_share_of_bonus") is not None else "")
         + "Both arms use the same perturbation seeds, so coefficient cosines approximate update-direction cosines. "
         f"The arms' coefficients first differ at generation {divergence['first_differing_generation']}; "
@@ -629,7 +630,8 @@ def replay_description() -> str:
         f"to the pinned base weights reproduced {len(matched)} of {len(checks)} saved final FP32 masters bit for bit"
     )
     if controls:
-        sentence += f"; all {len(controls)} negative controls (wrong start or swapped coefficients) failed to match" if all(
+        names = ", ".join(sorted({control["name"].split(" (")[0] for control in controls}))
+        sentence += f"; all {len(controls)} negative controls ({names}) failed to match" if all(
             not control["identical"] for control in controls) else "; at least one negative control unexpectedly matched"
     sentence += ". "
     if len(matched) == len(checks):
@@ -951,8 +953,8 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
         "The update is theta_next = theta + (alpha / population) sum_i W_i epsilon_i. "
         "Each epsilon_i is independent standard Gaussian noise over every unique parameter tensor. "
         "As in ExTra, no re-centering follows the addition, so a bonus shared by all candidates remains. In ES that shared part "
-        "adds the zero-mean term proportional to the sum of epsilon_i: extra variance with little directional information. "
-        "Only differences in novelty across candidates estimate a novelty gradient. Alpha includes the inverse-noise factor; it is not "
+        "adds c times the sum of epsilon_i, where c is the population-mean bonus; its expectation is 1/N of the novelty term's "
+        "expected update and the rest is variance. Differences in novelty across candidates carry the other (N - 1)/N. Alpha includes the inverse-noise factor; it is not "
         "an additional alpha/sigma update. MiniLM is frozen, and both conditions compute the same categories of probe work. "
         "Complete response strings are passed to MiniLM, whose pinned sentence_bert_config.json caps inputs at 256 WordPiece tokens "
         "including special tokens [9]. This is not a guarantee that every response token contributes to novelty."
@@ -1322,7 +1324,8 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
         "Amendment A replaces combined-reward ranks with population-z-scored task reward plus post-normalization novelty. "
         "It was published after calibration and partial original-model evaluation, before either trained condition. "
         "The run records describe both pilot arms as starting from original pretrained weights with the amended rule from generation one; "
-        "generation-zero tensors are no longer available for an independent equality check.\n\n"
+        "generation-zero tensors were not retained. "
+        + (replay_description() or "They are unavailable for an independent equality check.") + "\n\n"
         + model_description(summary) + "\n\n"
         "## Recorded measurements\n\nAll values below come from persisted outcomes. Missing conditions remain missing. "
         "Population training accuracy is distinct from unperturbed master validation and held-out test accuracy.\n\n"

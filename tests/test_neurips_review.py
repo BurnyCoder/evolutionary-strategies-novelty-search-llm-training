@@ -57,3 +57,4 @@ def test_review_is_generated_from_records_or_skipped(tmp_path, monkeypatch):
     assert "| pilot / test | 23 / 23 | 20 / 3 / 3 / 2022 | +0.000 [-0.244, +0.244] | 1 | yes | yes | 0 of 4 | 0 |" in text
     assert "0.18%" in text and "0.9161" in text and "2 of 2" in text and "not supported" in text
     assert "Overall: 2 (Reject)" in text and "Hoenig & Heisey" in text
+    assert "Every rebuilt coefficient equals the recorded value exactly." in text

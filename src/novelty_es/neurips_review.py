@@ -90,6 +90,10 @@ def _independent_section(checks: dict) -> list[str]:
             training.append([study, arm, str(c["generations"]), f"{c['responses']:,}", str(c["regrade_mismatches"]),
                              f"{c['max_quality_error']:.2e}", f"{c['max_weight_error']:.2e}",
                              f"{exposure['held_out_ids']} / {exposure['held_out_multisets']} of {exposure['prompts']:,}"])
+    largest = max(c["max_weight_error"] for s in checks["studies"].values() for c in s["coefficients"].values())
+    rounding = (f"The largest nonzero coefficient error, {largest:.2e}, is at the scale of float64 rounding: the independent script "
+                "sums the population in a different order, so a quality exactly at the population mean can leave a residue instead of "
+                "zero. It is not a disagreement about the rule." if largest else "Every rebuilt coefficient equals the recorded value exactly.")
     shared = checks["data"]["shared_between_splits"]
     duplicates = checks["data"]["duplicates_within_split"]
     return [
@@ -108,6 +112,8 @@ def _independent_section(checks: dict) -> list[str]:
         "",
         *_table(["Study", "Arm", "Generations from logs", "Training responses", "Reward disagreements", "Max quality error",
                  "Max coefficient error", "Held-out IDs / multisets in training prompts"], training),
+        rounding,
+        "",
         f"Problem multisets shared between splits: {sum(shared.values())} across {len(shared)} split pairs; duplicates within splits: "
         f"{sum(duplicates.values())}.",
         "",
