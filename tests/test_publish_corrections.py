@@ -41,5 +41,8 @@ def test_each_correction_chains_from_the_previous_receipt():
     latest = module.plan_for('2026-12-05')
     assert latest['prior'] == 'reports/reviews/publication-2026-11-26.json' and Path(latest['prior']).is_file()
     assert all(name.endswith('-2026-12-05.json') for name in latest['evidence'])
+    revision = module.plan_for('2026-12-06')
+    assert revision['prior'] == 'reports/reviews/publication-2026-12-05.json' and Path(revision['prior']).is_file()
+    assert revision['evidence'] == ('bootstrap-agreement-2026-12-06.json',)
     with pytest.raises(ValueError, match='No correction plan'):
-        module.plan_for('2026-12-06')
+        module.plan_for('1999-01-01')
