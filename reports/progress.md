@@ -16,4 +16,13 @@ Done: an independent audit that treats earlier audits as claims to check.
 
 The [generated review](reviews/neurips-review-2026-12-05.md) and [claim map](reviews/claim-map-2026-12-05.md) hold the results. No training, resumed training or model inference was run. The only GPU work was element-wise replay of recorded updates.
 
-Remaining: regenerate both releases, inspect the papers and site, merge, then publish dated Hub cards and receipts. Planned studies (placebo novelty, larger registered γ, more seed pairs, no-legality-credit ablation) are not started and need new registrations.
+Errors this audit found in its own first drafts, all fixed before publication:
+- The first draft said both arms converged to subtraction-only templates. That holds only at generation 100; at the pilot's generation 19 such answers are rare. Answer-form sentences are now decided per study from the recorded counts.
+- The first leakage count included calibration-validation prompts. Those prompts time generation from the unperturbed master after the synthetic calibration update is saved, so no update uses them. They are now reported separately from training exposure.
+- The first replay calibration check used float64 centered ranks. Revision `ddcd928` computed them in float32, and only the verbatim expression reproduces the saved state.
+- The first common-bonus wording said a shared bonus carries no expected signal. Because the shared part is the population mean of the candidates' own bonuses, it carries 1/N of the expected novelty update.
+- A cited book URL now serves only a link-update notice, so the stable first-edition URL is cited instead. The first architecture diagram had arrows crossing boxes and was redrawn.
+
+Regenerating both releases changed no previously recorded value; only new analyses and the report date differ.
+
+Remaining: merge, then publish dated Hub cards and receipts. Planned studies (placebo novelty, larger registered γ, more seed pairs, no-legality-credit ablation) are not started and need new registrations.
