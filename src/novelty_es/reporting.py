@@ -625,10 +625,14 @@ def replay_description() -> str:
     if not checks:
         return ""
     matched = [check for check in checks if check["identical"]]
+    # Restart checkpoints saved mid-run are reported separately from the final masters of both studies.
+    middle = [check for check in evidence.get("comparisons", []) if check.get("role") == "intermediate"]
     controls = evidence.get("negative_controls", [])
     sentence = (
         f"Optimizer replay (2026-12-05): re-applying every recorded coefficient vector with its recorded perturbation seeds "
-        f"to the pinned base weights reproduced {len(matched)} of {len(checks)} saved final FP32 masters bit for bit"
+        f"to the pinned base weights reproduced {len(matched)} of {len(checks)} saved final FP32 masters of the two studies"
+        + (f", and {sum(c['identical'] for c in middle)} of {len(middle)} intermediate checkpoints," if middle else "")
+        + " bit for bit"
     )
     if controls:
         names = ", ".join(sorted({control["name"].split(" (")[0] for control in controls}))
@@ -805,7 +809,10 @@ def plot_dynamics(summary: dict, output: Path) -> None:
     strength = summary["methods"].get("main", {}).get("training_observations", {}).get("treatment_strength", {})
     divergence = summary.get("arm_divergence") or {}
     shares, cosines = strength.get("share_by_generation") or [], divergence.get("cosine_by_generation") or []
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.0), layout="constrained")
+    # One shared generation axis keeps each bar directly comparable with the cosine at the same generation.
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.0), layout="constrained", sharex=True)
+    axes[0].set_xlim(0.5, max(len(shares), len(cosines), 1) + 0.5)
+    axes[1].tick_params(labelbottom=True)
     if shares:
         values = [100 * (share or 0.0) for share in shares]
         axes[0].bar(range(1, len(values) + 1), values, color="#157f67")

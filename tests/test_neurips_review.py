@@ -2,7 +2,7 @@
 
 import json
 
-from novelty_es.neurips_review import RECORDS, write_neurips_review
+from novelty_es.neurips_review import AGREEMENT, RECORDS, write_neurips_review
 from novelty_es.runtime import atomic_json
 
 
@@ -61,3 +61,13 @@ def test_review_is_generated_from_records_or_skipped(tmp_path, monkeypatch):
     assert "In the pilot study most correct answers of both trained arms are subtraction-only" in text
     assert "token cap more often" not in text  # equal truncation counts in the fixture, so no brevity claim
     assert "supplies between 5% and 5% of each model's reward on the primary sets, and it differs" in text
+    assert "Two independent implementations agree" in text and "Revision 2026-12-06" not in text
+    interval = {"difference": 0.0, "low": -0.1, "high": 0.1}
+    names = ["novelty_es.analysis.paired_bootstrap", "scripts/recompute_headlines.py bootstrap"]
+    agreement = {"studies": {"pilot": {"main - reward_only (primary)": {"implementations": {n: interval for n in names}}}},
+                 "comparisons": 1, "all_identical": True, "max_abs_difference": 0.0}
+    AGREEMENT.write_text(json.dumps(agreement), encoding="utf-8")
+    text = write_neurips_review(output).read_text(encoding="utf-8")
+    assert ("All 2 bootstrap implementations in the repository (`novelty_es.analysis.paired_bootstrap`, "
+            "`scripts/recompute_headlines.py bootstrap`) give intervals identical to the recorded ones on all 1") in text
+    assert "(revised 2026-12-06)" in text and "## Revision 2026-12-06" in text and "[bootstrap agreement]" in text

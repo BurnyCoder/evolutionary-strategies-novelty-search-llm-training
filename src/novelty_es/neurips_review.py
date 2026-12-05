@@ -16,6 +16,9 @@ DATE = "2026-12-05"
 REVIEW = Path(f"reports/reviews/neurips-review-{DATE}.md")
 RECORDS = {name: Path(f"reports/reviews/{name}-{DATE}.json")
            for name in ("optimizer-replay", "independent-checks", "countdown-reward-differences")}
+# Optional later evidence: when present, the review states it and carries a dated revision note.
+REVISED = "2026-12-06"
+AGREEMENT = Path(f"reports/reviews/bootstrap-agreement-{REVISED}.json")
 STUDIES = {"pilot": "pilot", "continuation": "continuation-seed0-gen100"}
 ES_AT_SCALE = "https://arxiv.org/abs/2509.24372"
 EXTRA = "https://arxiv.org/html/2606.24994v1"
@@ -295,8 +298,6 @@ TEXT = {
         "than a broken checker. No held-out problem appears in a training prompt, and splits share no problem multisets."
     ),
     "statistics": [
-        "Primary analysis: paired percentile bootstrap over problems with the registered seed and replicate count; exact McNemar as a "
-        "post-hoc sensitivity check. Two independent implementations agree with the recorded values (table above).",
         "Secondary contrasts (parents, harder set, sampled pass@k, subtraction subsets) are descriptive and unadjusted for multiplicity.",
         "The dose, divergence and answer-form analyses were added after the results were known; they explain the null but are not tests.",
     ],
@@ -313,6 +314,11 @@ TEXT = {
         "[source conformance](../../docs/source-conformance.md).",
         "Fixed paper metadata: distinct titles, affiliation, architecture diagram, four fixed examples per arm, AI statement.",
     ],
+    "revision": [
+        "Compared every bootstrap implementation in the repository on the raw records (Statistics).",
+        "The dynamics figure's two panels now share one generation axis.",
+        "The papers' replay sentence now names the intermediate checkpoints that also matched.",
+    ],
     "open": [
         "Placebo/shuffled-novelty control, registered larger γ or per-probe bonus, more seed pairs.",
         "No-legality-credit ablation and stronger untrained baselines.",
@@ -321,18 +327,32 @@ TEXT = {
 }
 
 
+def _bootstrap_phrase(agreement: dict | None) -> str:
+    """State how many bootstrap implementations reproduce the recorded intervals, from the agreement record when it exists."""
+    base = ("Primary analysis: paired percentile bootstrap over problems with the registered seed and replicate count; exact McNemar "
+            "as a post-hoc sensitivity check.")
+    if not agreement:
+        return base + " Two independent implementations agree with the recorded values (table above)."
+    names = next(iter(next(iter(agreement["studies"].values())).values()))["implementations"]
+    verdict = ("give intervals identical to the recorded ones" if agreement["all_identical"]
+               else f"differ from the recorded intervals by up to {agreement['max_abs_difference']:.3g}")
+    return (base + f" All {len(names)} bootstrap implementations in the repository ({', '.join(f'`{n}`' for n in names)}) "
+            f"{verdict} on all {agreement['comparisons']} recorded paired comparisons ([record]({AGREEMENT.name})).")
+
+
 def write_neurips_review(output_root: Path) -> Path | None:
     """Write the review when all dated records exist; return its path, or None if a record is missing."""
     if not all(path.is_file() for path in RECORDS.values()):
         return None
     records = {name: json.loads(path.read_text(encoding="utf-8")) for name, path in RECORDS.items()}
+    agreement = json.loads(AGREEMENT.read_text(encoding="utf-8")) if AGREEMENT.is_file() else None
     summaries = {study: json.loads((output_root / "releases" / slug / "summary.json").read_text(encoding="utf-8"))
                  for study, slug in STUDIES.items()}
     bullets = lambda items: [f"- {item}" for item in items] + [""]  # noqa: E731
     lines = [
         "# NeurIPS-style review of the novelty-ES study",
         "",
-        f"Libor “Burny” Burian · Hypercurious Lab · {DATE}",
+        f"Libor “Burny” Burian · Hypercurious Lab · {DATE}" + (f" (revised {REVISED})" if agreement else ""),
         "",
         "Independent audit. Earlier reviews ([2026-11-12](../independent-corrections-2026-11-12.md), "
         "[2026-11-26](scientific-audit-2026-11-26.md)) were treated as claims to check, not as evidence. All numbers below are "
@@ -360,7 +380,7 @@ def write_neurips_review(output_root: Path) -> Path | None:
         "",
         "## Statistics",
         "",
-        *bullets(TEXT["statistics"]),
+        *bullets([_bootstrap_phrase(agreement), *TEXT["statistics"]]),
         "## Strengths",
         "",
         *bullets(TEXT["strengths"]),
@@ -377,8 +397,10 @@ def write_neurips_review(output_root: Path) -> Path | None:
         "## Open items",
         "",
         *bullets(TEXT["open"]),
+        *([f"## Revision {REVISED}", "", *bullets(TEXT["revision"])] if agreement else []),
         "Records: [optimizer replay](optimizer-replay-2026-12-05.json) · [independent checks](independent-checks-2026-12-05.json) · "
-        "[reward comparison](countdown-reward-differences-2026-12-05.json).",
+        "[reward comparison](countdown-reward-differences-2026-12-05.json)"
+        + (f" · [bootstrap agreement]({AGREEMENT.name})." if agreement else "."),
         "",
     ]
     target = output_root / REVIEW

@@ -261,7 +261,7 @@ def test_replay_description_reports_matches_controls_and_limits(tmp_path, monkey
     atomic_json(tmp_path / "replay.json", {"comparisons": [endpoint, endpoint, {"role": "intermediate", "identical": True}],
                                            "negative_controls": controls})
     text = reporting.replay_description()
-    assert "reproduced 2 of 2 saved final FP32 masters" in text
+    assert "reproduced 2 of 2 saved final FP32 masters of the two studies, and 1 of 1 intermediate checkpoints, bit for bit" in text
     assert "all 2 negative controls (swapped arm coefficients, wrong perturbation seed) failed" in text
     assert "inferred from the end states" in text and "archive trajectory remains unavailable" in text
     atomic_json(tmp_path / "replay.json", {"comparisons": [endpoint, {"role": "endpoint", "identical": False}],
