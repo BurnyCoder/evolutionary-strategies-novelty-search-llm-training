@@ -576,8 +576,8 @@ def dynamics_description(summary: dict) -> str:
         f"and {divergence['cumulative_cosine']:.2f} for the cumulative displacement. "
         f"The direct novelty term is {100 * divergence['direct_fraction_of_difference']:.1f}% of the main-minus-control "
         "coefficient difference; the rest comes from different task scores once the trajectories separated. "
-        "The paired endpoint therefore mostly reflects how two deterministic trajectories diverge after a small perturbation, "
-        "and one seed pair cannot separate that variability from a directed novelty effect."
+        "Almost all of the coefficient difference therefore comes from the arms' diverging task scores. One seed pair cannot tell "
+        "whether that divergence reflects a systematic novelty effect or seed-specific trajectory variability."
     )
 
 
@@ -914,8 +914,8 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
         "The comparison uses one paired training seed and the original pretrained instruction model without task-specific updates here. "
         + html.escape(summary["finding"])
         + (" A post-hoc analysis of the recorded update coefficients shows that the novelty term was a small part of each update, "
-           "while the two arms' update directions still diverged; the paired difference therefore mostly reflects trajectory variability "
-           "that a single seed pair cannot estimate." if dynamics else "")
+           "while the two arms' update directions still diverged; with a single seed pair, a systematic novelty effect cannot be "
+           "separated from seed-specific trajectory variability." if dynamics else "")
         + " Problem-resampling intervals exclude training-seed variability. All tables are generated from persisted evaluations; incomplete outcomes are labeled.",
     )
     section(
@@ -1129,8 +1129,8 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
         "Secondary endpoints are descriptive; no multiple-comparison significance claims are made. "
         "The applied novelty term was small relative to the task z-scores (see the dose check), so the experiment weakly tests novelty "
         "at this coefficient and probe averaging; it says little about a materially weighted bonus. "
-        "Deterministic trajectory divergence after a small perturbation dominates the arm difference and is unestimated without more seed pairs "
-        "or a placebo-perturbation control. "
+        "The arms' coefficient difference is almost entirely induced by diverging task scores rather than the direct novelty term; "
+        "whether that divergence is systematic or seed-specific is unestimated without more seed pairs or a placebo-perturbation control. "
         + ("Both trained arms concentrate on subtraction-only answers, a template that also earns the 0.1 legality credit. "
            if subtraction_template_dominates(summary) else
            "Fewer than half of either trained arm's correct answers are subtraction-only at this stage (see the answer-form check). ")

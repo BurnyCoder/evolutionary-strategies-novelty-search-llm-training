@@ -151,9 +151,9 @@ def _dose_section(summaries: dict) -> list[str]:
         *_table(["Study", "Generations", "Mean novelty share", "Max novelty share", "Max bonus", "Common part of bonus",
                  "First differing generation", "Final per-generation cosine", "Cumulative cosine", "Direct / induced norm",
                  "Direct share of difference"], rows),
-        "The novelty term was a small fraction of every update, yet the arms' updates decorrelated over training. The paired "
-        "endpoint therefore mostly measures how two deterministic trajectories diverge after a small perturbation; one seed pair "
-        "cannot separate that variability from a directed novelty effect.",
+        "The novelty term was a small fraction of every update, yet the arms' updates decorrelated over training, so almost all of "
+        "the coefficient difference is induced by diverging task scores. One seed pair cannot tell whether that divergence reflects "
+        "a systematic novelty effect or seed-specific trajectory variability.",
         "",
     ]
 

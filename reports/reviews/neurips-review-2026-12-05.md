@@ -86,7 +86,7 @@ Post-hoc decomposition of the recorded coefficients W = Z + γN (Z: task z-score
 | pilot | 19 | 0.18% | 1.16% | 0.0625 | 20% | 2 | 0.856 | 0.916 | 0.094 / 9.78 | 0.97% |
 | continuation | 100 | 0.28% | 1.32% | 0.0625 | 27% | 2 | 0.320 | 0.609 | 0.229 / 48.44 | 0.47% |
 
-The novelty term was a small fraction of every update, yet the arms' updates decorrelated over training. The paired endpoint therefore mostly measures how two deterministic trajectories diverge after a small perturbation; one seed pair cannot separate that variability from a directed novelty effect.
+The novelty term was a small fraction of every update, yet the arms' updates decorrelated over training, so almost all of the coefficient difference is induced by diverging task scores. One seed pair cannot tell whether that divergence reflects a systematic novelty effect or seed-specific trajectory variability.
 
 ### Answer forms and subtraction-only solvability (post hoc)
 
