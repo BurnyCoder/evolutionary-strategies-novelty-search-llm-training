@@ -29,7 +29,7 @@ from .analysis import (
     paired_bootstrap,
     pass_at_k,
     subtraction_solvable,
-    subtraction_template_dominates,
+    subtraction_template_status,
     template_composition,
     treatment_strength,
 )
@@ -40,6 +40,7 @@ from .verification import export_description, separate_output
 
 REPOSITORY = "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training"
 NEURIPS_REVIEW_URL = f"{REPOSITORY}/blob/main/reports/reviews/neurips-review-2026-12-05.md"
+INDEPENDENT_AUDIT_URL = f"{REPOSITORY}/blob/main/reports/reviews/independent-audit-2026-12-06.md"
 REPLAY_EVIDENCE = Path("reports/reviews/optimizer-replay-2026-12-05.json")
 AFFILIATION = "Hypercurious Lab · burian.lib@gmail.com"
 
@@ -83,7 +84,7 @@ def logged_generation_work(path: Path) -> list[dict]:
     return [{"condition": key[0], "phase": key[1], **values} for key, values in sorted(groups.items())]
 
 
-def _split_summary(rows: list[dict], expected: int, replicates: int) -> dict:
+def _split_summary(rows: list[dict], expected: int, replicates: int, seed: int = 20261107) -> dict:
     """Summarize observed rows and retain denominator/completeness separately."""
     if not rows:
         return {"n": 0, "expected": expected, "complete": False}
@@ -91,7 +92,7 @@ def _split_summary(rows: list[dict], expected: int, replicates: int) -> dict:
     if len(set(ids)) != len(ids):
         raise ValueError("Duplicate greedy evaluation problem IDs")
     accuracy = np.array([row["correct"] for row in rows], dtype=float)
-    interval = paired_bootstrap(accuracy, np.zeros_like(accuracy), replicates)
+    interval = paired_bootstrap(accuracy, np.zeros_like(accuracy), replicates, seed=seed)
     return {
         "n": len(rows),
         "expected": expected,
@@ -106,14 +107,14 @@ def _split_summary(rows: list[dict], expected: int, replicates: int) -> dict:
     }
 
 
-def _paired_evaluations(first: dict, second: dict, replicates: int, split: str = "test") -> dict:
-    """Align exact test-problem identities before paired resampling."""
+def _paired_evaluations(first: dict, second: dict, replicates: int, split: str = "test", seed: int = 20261107) -> dict:
+    """Align exact evaluation-problem identities before paired resampling."""
     a = {row["problem_id"]: row["correct"] for row in first["sets"][split]}
     b = {row["problem_id"]: row["correct"] for row in second["sets"][split]}
     if a.keys() != b.keys():
-        raise ValueError("Paired test problem IDs do not align")
+        raise ValueError("Paired problem IDs do not align")
     ordered = sorted(a)
-    return paired_bootstrap([a[key] for key in ordered], [b[key] for key in ordered], replicates)
+    return paired_bootstrap([a[key] for key in ordered], [b[key] for key in ordered], replicates, seed=seed)
 
 
 def summarize(directory: Path, *, include_historical_assertions: bool = True) -> dict:
@@ -121,15 +122,22 @@ def summarize(directory: Path, *, include_historical_assertions: bool = True) ->
     experiment = read_json(directory / "experiment.json", {})
     config = experiment.get("config", read_json(Path("configs/pilot.json"), {}))
     manifest = experiment.get("dataset_manifest", read_json(Path("data/manifest.json"), {}))
+    bootstrap_seed = config.get("data_seed", 20261107)
     primary_split = config.get("primary_split", "test")
     greedy_splits = ("fresh", "test", "hard", "probes") if primary_split == "fresh" else ("test", "hard", "probes")
+    raw_recovery = experiment.get("recovery")
+    recovery_meta = (
+        {k: v for k, v in raw_recovery.items() if k != "preserved_exactly"}
+        if (raw_recovery and not include_historical_assertions)
+        else raw_recovery
+    )
     summary = {
         "methods": {},
         "examples": {},
         "primary": None,
         "primary_split": primary_split,
         "continuation": experiment.get("continuation"),
-        "recovery": experiment.get("recovery"),
+        "recovery": recovery_meta,
         "baseline_comparisons": {},
         "model_id": config["model_id"],
         "export": export_description(directory / "main/model"),
@@ -168,7 +176,9 @@ def summarize(directory: Path, *, include_historical_assertions: bool = True) ->
                 and training.get("generation") == training.get("generations") and (target is None or training.get("generation") == target))
         for split in greedy_splits:
             expected = config["probe_count"] if split == "probes" else manifest["splits"][split]["count"]
-            method[split] = _split_summary(evaluation["sets"].get(split, []), expected, config["bootstrap_replicates"])
+            method[split] = _split_summary(
+                evaluation["sets"].get(split, []), expected, config["bootstrap_replicates"], seed=bootstrap_seed
+            )
         groups = defaultdict(list)
         for row in evaluation["sets"].get("sampled", []):
             groups[row["problem_id"]].append(row)
@@ -238,7 +248,9 @@ def summarize(directory: Path, *, include_historical_assertions: bool = True) ->
         and summary["methods"][name][primary_split]["complete"]
         for name in ("main", "reward_only")
     ):
-        primary = _paired_evaluations(evaluations["main"], evaluations["reward_only"], config["bootstrap_replicates"], primary_split)
+        primary = _paired_evaluations(
+            evaluations["main"], evaluations["reward_only"], config["bootstrap_replicates"], primary_split, seed=bootstrap_seed
+        )
         summary["primary"] = primary
         a = {row["problem_id"]: row["correct"] for row in evaluations["main"]["sets"][primary_split]}
         b = {row["problem_id"]: row["correct"] for row in evaluations["reward_only"]["sets"][primary_split]}
@@ -258,17 +270,17 @@ def summarize(directory: Path, *, include_historical_assertions: bool = True) ->
                 summary["finding"] += " The paired interval includes zero, so this does not establish a performance difference."
         elif primary["low"] > 0:
             summary["finding"] = (
-                "The paired test-problem interval supports an improvement conditional on this seed. Robustness across training seeds remains untested."
+                f"The paired {primary_split}-problem interval supports an improvement conditional on this seed. Robustness across training seeds remains untested."
             )
         else:
             summary["finding"] = (
-                "The point estimate favors the main method, but the paired interval includes zero; this pilot is inconclusive."
+                "The point estimate favors the main method, but the paired interval includes zero; this study is inconclusive."
             )
         diagnostic = summary["methods"]["main"]["training_observations"]["weight_diagnostic"]
         if diagnostic["generations_observed"] and not diagnostic["generations_weight_changed"]:
             summary["finding"] += (
                 " Adding novelty changed no main-condition update coefficients on the recorded populations; "
-                "this pilot did not exercise an active novelty intervention."
+                "this study did not exercise an active novelty intervention."
             )
     # Post-hoc 2026-12-05 audit: shared seeds make coefficient geometry comparable across arms.
     main_rows, control_rows = trajectories.get("main", []), trajectories.get("reward_only", [])
@@ -282,7 +294,11 @@ def summarize(directory: Path, *, include_historical_assertions: bool = True) ->
             method = summary["methods"][condition]
             if method["training_complete"] and method[primary_split]["complete"]:
                 summary["baseline_comparisons"][condition] = _paired_evaluations(
-                    evaluations[condition], evaluations["original"], config["bootstrap_replicates"], primary_split
+                    evaluations[condition],
+                    evaluations["original"],
+                    config["bootstrap_replicates"],
+                    primary_split,
+                    seed=bootstrap_seed,
                 )
     if "continuation" in experiment:
         summary["longitudinal"] = longitudinal_summary(directory, evaluations, summary, config)
@@ -302,6 +318,7 @@ def summarize(directory: Path, *, include_historical_assertions: bool = True) ->
 
 def longitudinal_summary(directory: Path, evaluations: dict, summary: dict, config: dict) -> dict:
     """Pair four outcomes per fresh problem for the registered change contrast."""
+    bootstrap_seed = config.get("data_seed", 20261107)
     result = {"parents": {}, "changes": {}, "difference_in_differences": None, "old_test_difference": None,
               "subtraction_subsets": {}}
     parents, gains = {}, {}
@@ -309,11 +326,13 @@ def longitudinal_summary(directory: Path, evaluations: dict, summary: dict, conf
         parent = read_json(directory / f"parent_{name}/evaluation.json", {"sets": {}})
         rows = parent["sets"].get("fresh", [])
         expected = summary["methods"][name]["fresh"]["expected"]
-        result["parents"][name] = _split_summary(rows, expected, config["bootstrap_replicates"])
+        result["parents"][name] = _split_summary(rows, expected, config["bootstrap_replicates"], seed=bootstrap_seed)
         result["parents"][name]["templates"] = _templates(parent, ("fresh",))
         parents[name] = parent
         if summary["primary"] and result["parents"][name]["complete"]:
-            result["changes"][name] = _paired_evaluations(evaluations[name], parent, config["bootstrap_replicates"], "fresh")
+            result["changes"][name] = _paired_evaluations(
+                evaluations[name], parent, config["bootstrap_replicates"], "fresh", seed=bootstrap_seed
+            )
             before = {row["problem_id"]: int(row["correct"]) for row in rows}
             after = {row["problem_id"]: int(row["correct"]) for row in evaluations[name]["sets"]["fresh"]}
             gains[name] = {key: after[key] - before[key] for key in sorted(before)}
@@ -325,6 +344,7 @@ def longitudinal_summary(directory: Path, evaluations: dict, summary: dict, conf
                         [after[key] for key in sorted(before) if solvable[key] == flag],
                         [before[key] for key in sorted(before) if solvable[key] == flag],
                         config["bootstrap_replicates"],
+                        seed=bootstrap_seed,
                     )
                     for label, flag in (("solvable", True), ("not_solvable", False))
                     if any(value == flag for value in solvable.values())
@@ -333,11 +353,13 @@ def longitudinal_summary(directory: Path, evaluations: dict, summary: dict, conf
         if gains["main"].keys() != gains["reward_only"].keys():
             raise ValueError("Longitudinal problem IDs do not align")
         result["difference_in_differences"] = paired_bootstrap(
-            list(gains["main"].values()), list(gains["reward_only"].values()), config["bootstrap_replicates"]
+            list(gains["main"].values()), list(gains["reward_only"].values()), config["bootstrap_replicates"], seed=bootstrap_seed
         )
     if all(summary["methods"][name]["training_complete"] and summary["methods"][name]["test"]["complete"]
            for name in ("main", "reward_only")):
-        result["old_test_difference"] = _paired_evaluations(evaluations["main"], evaluations["reward_only"], config["bootstrap_replicates"])
+        result["old_test_difference"] = _paired_evaluations(
+            evaluations["main"], evaluations["reward_only"], config["bootstrap_replicates"], seed=bootstrap_seed
+        )
     return result
 
 
@@ -444,17 +466,35 @@ def diversity_table(summary: dict) -> list[list[str]]:
     return table
 
 
-def measurement_scope(summary: dict) -> str:
+def measurement_scope(summary: dict, *, for_card: bool = False) -> str:
     """Shared split/resource disclosure for every generated presentation surface."""
+    continued = bool(summary.get("continuation"))
+    resource_note = (
+        ""
+        if for_card
+        else (
+            "Probes are training examples. Stored evaluation tokens include reused original-model outcomes; "
+            "parent fresh evaluations are separate from the three-condition diagnostic table. "
+            "Training tokens are cumulative committed-candidate tokens. Phase wall hours include overhead; "
+            "for the continuation they cover added work only, and control time excludes offline downtime and the unknown unlogged outage tail. "
+            "These are not GPU compute-hour measurements. "
+            if continued
+            else "Probes are training examples. Training tokens are committed-candidate tokens; stored evaluation tokens cover persisted evaluation rows. "
+            "Phase wall hours include checkpointing and overhead, not isolated GPU compute-hour measurements. "
+        )
+    )
+    reuse_card_note = (
+        "The continuation reuses the original model's older test, hard, probe and sampled evaluations from the pinned pilot. "
+        if (for_card and continued)
+        else ""
+    )
     return (
         "Accuracy columns use one greedy response per problem. Hard is the five-number split. "
-        "pass@1, pass@8 and sampled diversity always use the fixed original-test subset, including in the continuation. "
-        "Probes are training examples. Stored evaluation tokens include reused original-model outcomes; "
-        "parent fresh evaluations are separate from the three-condition diagnostic table. "
-        "Training tokens are cumulative committed-candidate tokens. Phase wall hours include overhead; for the continuation "
-        "they cover added work only, and control time excludes offline downtime and the unknown unlogged outage tail. "
-        "These are not GPU compute-hour measurements. "
-        "MiniLM receives complete response strings but truncates at its [pinned 256 WordPiece-token limit]"
+        "pass@1, pass@8 and sampled diversity ([Chen et al., 2021](https://arxiv.org/abs/2107.03374)) always use the fixed original-test subset, "
+        + ("including in this continuation. " if continued else "not a separate benchmark. ")
+        + reuse_card_note
+        + resource_note
+        + "MiniLM receives complete response strings but truncates at its [pinned 256 WordPiece-token limit]"
         "(https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json). "
         "The historical verifier accepts restricted [Python expression syntax](https://docs.python.org/3.12/reference/expressions.html), either bare or in one complete answer block. "
         "It can ignore surrounding prose and extra unmatched delimiters. "
@@ -472,6 +512,7 @@ def correction_note(slug: str, audit: dict | None = None) -> str:
     if audit:
         return (audit_description(audit) + f" [Independent scientific audit and row-level evidence]({REVIEW_URL}). "
                 + f"[Independent review, 2026-12-05]({NEURIPS_REVIEW_URL}). "
+                + f"[Independent CPU audit, 2026-12-06]({INDEPENDENT_AUDIT_URL}). "
                 + raw + f"[Pinned decoding defaults]({QWEN}).")
     return ("Documentation correction dated 2026-11-12; raw evidence and weights are unchanged. "
             + raw +
@@ -518,7 +559,7 @@ def outcome_description(summary: dict) -> str:
     methods = summary["methods"]
     split = summary.get("primary_split", "test")
     if not all(methods[name]["training_complete"] and methods[name][split]["complete"] for name in methods):
-        return "The paired final-checkpoint test comparison is still incomplete."
+        return f"The paired final-checkpoint {split} comparison is still incomplete."
     original = methods["original"]
     trained = [methods[name] for name in ("main", "reward_only")]
     sentences = []
@@ -530,15 +571,17 @@ def outcome_description(summary: dict) -> str:
             "Both trained checkpoints score higher than the original model on this set. "
             "That contrast mixes arithmetic gains with learning the short answer format, since the original often reaches the token cap. "
             "The main-versus-control comparison is the registered test of added novelty, but with one seed pair and the small applied novelty term "
-            "measured below it cannot settle whether novelty helps."
+            "measured in the dose check it cannot settle whether novelty helps."
         )
     if all(method[split]["validity"] > original[split]["validity"] for method in trained):
-        sentences.append("Both also produce more legal expressions on the three/four-number test problems. Legality alone does not mean the target was reached.")
+        sentences.append(f"Both also produce more legal expressions on the three/four-number {split} problems. Legality alone does not mean the target was reached.")
     if all(method["hard"]["complete"] for method in methods.values()):
         if all(method["hard"]["accuracy"] == 0 for method in trained):
-            sentences.append("Neither trained checkpoint solves a five-number test problem in this evaluation.")
+            sentences.append("Neither trained checkpoint solves a five-number hard problem in this evaluation.")
         if all(method["hard"]["validity"] < original["hard"]["validity"] for method in trained):
-            sentences.append("Both have lower expression validity on the five-number test problems than the original model, so the validity improvement does not transfer uniformly.")
+            sentences.append("Both have lower expression validity on the five-number hard problems than the original model, so the validity improvement does not transfer uniformly.")
+        elif all(method["hard"]["validity"] > original["hard"]["validity"] for method in trained):
+            sentences.append("Both also increase expression validity on the five-number hard problems, though hard exact accuracy stays below 1%.")
     return " ".join(sentences) or "The tables retain all observed outcomes; no broader performance claim follows from this single seed."
 
 
@@ -552,9 +595,15 @@ def intervention_description(summary: dict) -> str:
     for name, method in summary["methods"].items():
         diagnostic = method["training_observations"]["weight_diagnostic"]
         if diagnostic["generations_observed"]:
+            tiny = diagnostic.get("candidates_tiny_positive_novelty", 0)
+            tiny_note = (
+                f" (of which {tiny} had tiny < 1e-5 float32 cosine rounding residue from identical normalized embeddings)"
+                if tiny
+                else ""
+            )
             sentences.append(
                 f"{name}: positive novelty in {diagnostic['candidates_positive_novelty']} of "
-                f"{diagnostic['candidates_observed']} candidates; changed update weights in "
+                f"{diagnostic['candidates_observed']} candidates{tiny_note}; changed update weights in "
                 f"{diagnostic['generations_weight_changed']} of {diagnostic['generations_observed']} generations "
                 f"({diagnostic['candidates_weight_changed']} candidate weights)."
             )
@@ -566,7 +615,8 @@ def intervention_description(summary: dict) -> str:
 def dynamics_description(summary: dict) -> str:
     """Quantify how strongly novelty entered the update and how far the arms' updates diverged.
 
-    Added by the 2026-12-05 audit as a post-hoc, descriptive analysis of recorded coefficients.
+    Added by the 2026-12-05 audit as a post-hoc, descriptive analysis of recorded coefficients;
+    common-bonus sibling-coupling math corrected by the 2026-12-06 independent CPU audit.
     """
     strength = summary["methods"].get("main", {}).get("training_observations", {}).get("treatment_strength")
     divergence = summary.get("arm_divergence")
@@ -577,14 +627,15 @@ def dynamics_description(summary: dict) -> str:
         f"(maximum {100 * strength['max_share']:.2f}%) of the norm of each applied main-arm coefficient vector, "
         f"and the largest per-candidate bonus was {strength['max_bonus']:.4f} in z-score units. "
         + (f"A share of {100 * strength['common_share_of_bonus']:.0f}% of the novelty term's norm was common to all candidates; "
-           "in ES that shared part carries only 1/N of the novelty term's expected update and otherwise adds variance. "
+           "unlike a history-only bonus (where that common mean carries 1/N of the expected update), within-generation sibling comparisons "
+           "couple candidates so its expectation does not reduce to 1/N, while the uncentered mean still adds perturbation variance. "
            if strength.get("common_share_of_bonus") is not None else "")
         + "Both arms use the same perturbation seeds, so coefficient cosines approximate update-direction cosines. "
         f"The arms' coefficients first differ at generation {divergence['first_differing_generation']}; "
         f"their cosine is {divergence['final_cosine']:.2f} at generation {divergence['generations']} "
         f"and {divergence['cumulative_cosine']:.2f} for the cumulative displacement. "
-        f"The direct novelty term is {100 * divergence['direct_fraction_of_difference']:.1f}% of the main-minus-control "
-        "coefficient difference; the rest comes from different task scores once the trajectories separated. "
+        f"The direct novelty norm ‖γN‖ is {100 * divergence['direct_fraction_of_difference']:.1f}% of the main-minus-control "
+        "coefficient difference norm ‖W_main − W_control‖; the remaining discrepancy reflects diverging task z-scores once the trajectories separated. "
         "Almost all of the coefficient difference therefore comes from the arms' diverging task scores. One seed pair cannot tell "
         "whether that divergence reflects a systematic novelty effect or seed-specific trajectory variability."
     )
@@ -899,25 +950,36 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
     from reportlab.lib import colors
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import inch
-    from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     path.parent.mkdir(parents=True, exist_ok=True)
     styles = getSampleStyleSheet()
     styles["BodyText"].fontSize = 9
-    styles["BodyText"].leading = 13
-    styles["BodyText"].spaceAfter = 7
+    styles["BodyText"].leading = 12.2
+    styles["BodyText"].spaceAfter = 5.5
     styles["Heading2"].keepWithNext = True
-    styles.add(ParagraphStyle("Reference", parent=styles["BodyText"], fontSize=8, leading=10, spaceAfter=2))
+    styles.add(ParagraphStyle("Reference", parent=styles["BodyText"], fontSize=7.8, leading=9.8, spaceAfter=1.5))
+    styles.add(ParagraphStyle("Caption", parent=styles["BodyText"], fontSize=8.2, leading=10.5, spaceAfter=6, textColor=colors.HexColor("#374151")))
     story = []
 
     def paragraph(text, style="BodyText"):
-        story.append(Paragraph(text, styles[style]))
+        # ReportLab's built-in Helvetica lacks U+2016 (‖), which otherwise renders as a missing-glyph box.
+        story.append(Paragraph(text.replace("\u2016", "||"), styles[style]))
+
+    def figure(image_path: Path, width: float, height: float, caption: str) -> None:
+        story.append(KeepTogether([
+            Image(str(image_path), width=width, height=height),
+            Paragraph(caption.replace("\u2016", "||"), styles["Caption"]),
+        ]))
 
     def section(title, body):
         paragraph(title, "Heading2")
         paragraph(body)
 
     config = experiment.get("config", read_json(Path("configs/pilot.json"), {}))
+    continued = bool(summary.get("continuation"))
+    split = summary.get("primary_split", "test")
+    study_word = "continuation" if continued else "pilot"
     title = paper_title(summary)
     paragraph(title, "Title")
     paragraph('Libor "Burny" Burian', "Heading2")
@@ -960,25 +1022,29 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
     )
     paragraph(html.escape(model_description(summary)))
     if (figures / "architecture.png").exists():
-        story.append(Image(str(figures / "architecture.png"), width=6.6 * inch, height=2.9 * inch))
-        paragraph("Figure: one ES generation as executed. Both arms share data, prompts, seeds and grading; "
-                  "only the novelty coefficient gamma differs (1.0 for main, 0 for reward-only).")
+        figure(
+            figures / "architecture.png", 6.6 * inch, 2.74 * inch,
+            "Figure 1: one ES generation as executed. Both arms share data, prompts, seeds and grading; "
+            f"only the novelty coefficient gamma differs ({config['novelty_weight']} for main, 0 for reward-only).",
+        )
     paragraph(
         "For candidate i, Q_i is the mean response reward: exact success receives 1, a legal expression using every supplied "
         "number but missing the target receives 0.1, and an invalid expression receives 0. "
-        "For probe p, n_i,p = I(correct_i,p) [1 - max cosine(e_i,p, z)]. The reference set consists of correct historical "
-        "responses and correct responses from other candidates on that same probe; self-comparisons are excluded. "
-        "An empty set has maximum zero. N_i is the probe mean. History is frozen while scoring the whole generation, "
-        "then correct embeddings are appended in seeded shuffled order and the oldest entries are removed."
+        "For probe p, n_i,p = I(correct_i,p) [1 - max cosine(e_i,p, z)], with cosine clamped to [-1, 1] so n_i,p lies in [0, 2]. "
+        "The reference set consists of correct historical responses and correct responses from other candidates on that same probe; "
+        "self-comparisons are excluded. An empty set has maximum zero (giving n_i,p = 1). N_i is the probe mean. History is frozen "
+        "while scoring the whole generation, then correct embeddings are appended in seeded shuffled order and the oldest entries are removed."
     )
     paragraph(
         "Z_i = (Q_i - mean(Q)) / (std_population(Q) + 1e-8), with zero Z for constant Q. "
         f"W_i = Z_i + {config['novelty_weight']} N_i for the main arm and W_i = Z_i for control. "
         "The update is theta_next = theta + (alpha / population) sum_i W_i epsilon_i. "
         "Each epsilon_i is independent standard Gaussian noise over every unique parameter tensor. "
-        "As in ExTra, no re-centering follows the addition, so a bonus shared by all candidates remains. In ES that shared part "
-        "adds c times the sum of epsilon_i, where c is the population-mean bonus; its expectation is 1/N of the novelty term's "
-        "expected update and the rest is variance. Differences in novelty across candidates carry the other (N - 1)/N. Alpha includes the inverse-noise factor; it is not "
+        "As in ExTra [1], no re-centering follows the addition, so a bonus shared by all candidates remains. In ES that shared part "
+        "adds c times the sum of epsilon_i, where c is the population-mean bonus. Only under history-only novelty (where each candidate's "
+        "bonus is independent of other candidates' perturbations) does its expectation equal 1/N of the novelty term's expected update; "
+        "because within-generation sibling comparisons couple candidates, the expectation does not reduce to 1/N in general, while the "
+        "uncentered mean still adds perturbation variance [16]. Alpha includes the inverse-noise factor [2]; it is not "
         "an additional alpha/sigma update. MiniLM is frozen, and both conditions compute the same categories of probe work. "
         "Complete response strings are passed to MiniLM, whose pinned sentence_bert_config.json caps inputs at 256 WordPiece tokens "
         "including special tokens [9]. This is not a guarantee that every response token contributes to novelty."
@@ -1004,9 +1070,10 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
         "The historical grader accepts a bare expression or one complete answer block. An extra unmatched delimiter can be ignored. "
         "Unary signs, powers, floor division, extra literals and unparenthesized line breaks are rejected. "
         "Greedy accuracy on the designated primary split at the final scheduled checkpoint is primary. "
-        "The directional hypothesis is falsified for this pilot if main minus control accuracy is nonpositive. "
+        f"The directional hypothesis is falsified for this {study_word} if main minus control accuracy is nonpositive. "
         "A paired problem bootstrap quantifies conditional uncertainty. Sampled pass@k is the exact uniform-subset success "
-        "probability; unbiasedness for model draws assumes independent samples [8]. "
+        "probability; unbiasedness for model draws assumes independent samples [8]. Both decoding paths inherit Qwen's "
+        "default repetition penalty of 1.1 [12]. Exact matched-pair sensitivity uses an exact two-sided McNemar test [13]. "
         "Validation cannot select checkpoints. Exact dataset hashes, schedules, timing rules and sampling settings are recorded in "
         + ("reports/preregistration-recovery.md and configs/continuation-recovery.json."
            if summary.get("recovery") else "reports/preregistration-continuation.md and configs/continuation.json."
@@ -1066,10 +1133,13 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#dce9f5")),
             ("VALIGN", (0, 0), (-1, -1), "TOP"), ("GRID", (0, 0), (-1, -1), 0.25, colors.lightgrey),
         ]))
-        story.extend([paired, Spacer(1, 8)])
-        paragraph("Comparisons with the original checkpoint are descriptive secondary estimates with unadjusted intervals.")
-    story.append(Image(str(figures / "accuracy.png"), width=6.0 * inch, height=3.0 * inch))
-    paragraph(html.escape(summary["interval_caveat"]))
+        story.extend([paired, Spacer(1, 6)])
+        paragraph("Secondary comparisons are descriptive estimates with unadjusted intervals.")
+    figure(
+        figures / "accuracy.png", 5.7 * inch, 2.85 * inch,
+        f"Figure 2: held-out {split}-split greedy exact accuracy with paired problem-bootstrap 95% intervals "
+        "(conditional on one training seed). " + html.escape(summary["interval_caveat"]),
+    )
     paragraph("Probe performance, validity and resources", "Heading2")
     diagnostics = Table(
         [[Paragraph(html.escape(cell.replace("Training-probe", "Training probe")), styles["BodyText"]) for cell in row] for row in diagnostic_table(summary)],
@@ -1097,27 +1167,46 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
     ]))
     story.extend([diversity, Spacer(1, 8)])
     paragraph(
-        "Greedy structure counts equal the number of successful test problems because only one answer is generated per problem. "
+        f"Greedy structure counts equal the number of successful {split} problems because only one answer is generated per problem. "
         "The sampled statistic counts distinct correct canonical ASTs within each problem before averaging, including zeros. "
         "It measures syntactic diversity, not algebraic or semantic equivalence."
     )
     paragraph(
         "Train tokens count candidates in committed generations; evaluation tokens count persisted evaluation responses. "
         "Calibration, validation, interrupted batches and replay costs are excluded from these two table columns. "
-        "Training hours are wall-clock phase duration and include checkpointing. Probes are training examples, not held-out data."
+        "Training hours are wall-clock phase duration and include checkpointing, not GPU compute time. "
+        + (
+            "In this continuation, train tokens in the diagnostic table are cumulative (generations 1–100), phase wall hours "
+            "cover added continuation intervals only (excluding offline downtime and the unknown unlogged outage tail), "
+            "and original-model stored evaluation tokens include reused pilot evaluations. "
+            if continued
+            else ""
+        )
+        + "Probes are training examples, not held-out data."
     )
-    section("Did the novelty bonus affect optimization?", html.escape(intervention_description(summary)))
+    section(
+        "Did the novelty bonus affect optimization?",
+        html.escape(intervention_description(summary)) + " High-dimensional Gaussian near-orthogonality justifies comparing "
+        "coefficient-space norms and cosines across shared perturbation seeds [14]; full diagnostics appear in [15] and [16].",
+    )
     if dynamics and (figures / "dynamics.png").exists():
-        story.append(Image(str(figures / "dynamics.png"), width=6.6 * inch, height=2.2 * inch))
+        figure(
+            figures / "dynamics.png", 6.6 * inch, 2.2 * inch,
+            "Figure 3: post-hoc novelty share ‖γN‖/‖W‖ per generation (left) and cosine similarity between main and control "
+            "applied coefficient vectors under shared perturbation seeds (right).",
+        )
     if forms := template_description(summary):
         section("Answer forms and subtraction-only solvability (post hoc)", html.escape(forms))
     section(
         "Training dynamics and output inspection",
         "Population metrics describe perturbed candidates, not the master checkpoint. "
-        "Reward is the optimization signal; no cross-entropy loss is optimized in this pilot. "
-        "The interactive result page shows the same first test problems across methods, including failures, without choosing examples by outcome.",
+        f"Reward is the optimization signal; no cross-entropy loss is optimized in this {study_word}. "
+        f"The interactive result page shows the same first {split} problems across methods, including failures, without choosing examples by outcome.",
     )
-    story.append(Image(str(figures / "training.png"), width=6.2 * inch, height=2.17 * inch))
+    figure(
+        figures / "training.png", 6.2 * inch, 2.17 * inch,
+        "Figure 4: perturbed-candidate population means on training prompts (quality, novelty, exact accuracy); not held-out performance.",
+    )
     for name, examples in summary["examples"].items():
         if examples:
             # The first four problem IDs, identical across conditions and fixed before outcomes were seen.
@@ -1130,10 +1219,18 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
     section(
         "Implications and discussion",
         html.escape(outcome_description(summary)) + " "
-        "This pilot is a controlled objective intervention under one initialization/seed schedule. "
+        f"This {study_word} is a controlled objective intervention under one initialization/seed schedule. "
         "It can identify a conditional difference or a feasibility failure, but cannot establish a general advantage of novelty training. "
         "Any improvement must be checked across additional seeds and separated from probe memorization. "
         "A rise in novelty alone, or a selected qualitative example, is insufficient evidence.",
+    )
+    template_status = subtraction_template_status(summary)
+    template_limitation = (
+        "Both trained arms concentrate on subtraction-only answers, a template that also earns the 0.1 legality credit. "
+        if template_status == "both_majority"
+        else "Fewer than half of either trained arm's correct answers are subtraction-only at this stage (see the answer-form check). "
+        if template_status == "both_minority"
+        else "Subtraction-only answers do not form a majority in both trained arms at this stage (see the answer-form check). "
     )
     section(
         "Limitations",
@@ -1147,14 +1244,12 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
         "at this coefficient and probe averaging; it says little about a materially weighted bonus. "
         "The arms' coefficient difference is almost entirely induced by diverging task scores rather than the direct novelty term; "
         "whether that divergence is systematic or seed-specific is unestimated without more seed pairs or a placebo-perturbation control. "
-        + ("Both trained arms concentrate on subtraction-only answers, a template that also earns the 0.1 legality credit. "
-           if subtraction_template_dominates(summary) else
-           "Fewer than half of either trained arm's correct answers are subtraction-only at this stage (see the answer-form check). ")
+        + template_limitation
         + "Generation-zero tensors and the complete historical embedding/archive trajectory were not retained. "
         + ("The optimizer replay infers initialization from end states; it does not restore the embedding/archive history. "
            if replay_description() else
            "Historical initialization audits cannot replace these missing inputs for independent recomputation. ")
-        + "The current verification checks raw grades, schedules, coefficients and final exports; it does not reconstruct every historical novelty distance.",
+        + "The current verification checks raw grades, schedules, coefficients and final exports [11, 16]; it does not reconstruct every historical novelty distance.",
     )
     section(
         "Conclusion",
@@ -1173,15 +1268,23 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
     )
     environment = experiment.get("environment", {})
     calibration = experiment.get("calibration", {})
+    revisions_text = (
+        ". Pre-restart continuation revision (main gens 20–100, control gens 20–31): "
+        + html.escape(experiment.get("training_code_revision", "not recorded"))
+        + ". Recovery execution revision (control gens 32–100 and final evaluation): "
+        + html.escape(experiment.get("code_revision", "not recorded"))
+        if summary.get("recovery")
+        else ". Initial execution revision: "
+        + html.escape(experiment.get("code_revision", "not recorded"))
+        + ". Training implementation revision: "
+        + html.escape(experiment.get("training_code_revision", experiment.get("code_revision", "not recorded")))
+    )
     paragraph(
         "Execution provenance: "
         + html.escape(str(environment.get("gpu", "not executed")))
         + "; Python "
         + html.escape(str(environment.get("python", "not recorded")))
-        + ". Initial execution revision: "
-        + html.escape(experiment.get("code_revision", "not recorded"))
-        + ". Training implementation revision: "
-        + html.escape(experiment.get("training_code_revision", experiment.get("code_revision", "not recorded")))
+        + revisions_text
         + ". "
         + f"Frozen generations per arm: {calibration.get('generations', 'not calibrated')}; "
         + f"inference batch: {calibration.get('batch_size', 'not calibrated')}. "
@@ -1213,32 +1316,32 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
         )
     receipt_name = "publication-continuation-seed0-gen100.json" if summary.get("continuation") else "publication.json"
     receipt = read_json(Path("reports") / receipt_name, {})
-    evidence_url = (receipt.get("artifacts", "") + "/tree/" + receipt.get("revisions", {}).get("artifacts", ""))
+    artifacts_base = receipt.get("artifacts", "")
+    artifacts_rev = receipt.get("revisions", {}).get("artifacts", "")
+    evidence_url = f"{artifacts_base}/tree/{artifacts_rev}" if (artifacts_base and artifacts_rev) else REPOSITORY
     paragraph("Empirical tables, figures, fixed-order examples and resource counts derive from the immutable raw evidence "
-              "release linked below, through reporting.py. The dated correction report records the independent reanalysis and its limits.")
+              "release [17] through reporting.py in [18]. Dated audits [11, 15, 16] record independent reanalyses and limits.")
     references = [
-        ("1. ExTra", "https://arxiv.org/abs/2606.24994"),
-        ("2. Evolution Strategies at Scale", "https://arxiv.org/abs/2509.24372"),
-        ("3. Beyond the Best Guess", "https://arxiv.org/abs/2608.12679"),
-        ("4. Novelty-seeking ES", "https://arxiv.org/abs/1712.06560"),
-        ("5. EVOL-RL", "https://arxiv.org/abs/2509.15194"),
-        ("6. DARLING", "https://arxiv.org/abs/2509.02534"),
-        ("7. AC/DC", "https://arxiv.org/abs/2604.14969"),
-        ("8. Evaluating Large Language Models Trained on Code", "https://arxiv.org/abs/2107.03374"),
-        ("9. Pinned MiniLM input limit", f"https://huggingface.co/{config['embedding_id']}/blob/{config['embedding_revision']}/sentence_bert_config.json"),
-        ("10. Python expression syntax", "https://docs.python.org/3.12/reference/expressions.html"),
-        ("Dated corrections and evidence limits", REVIEW_URL if summary.get("scientific_audit") else
-         "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/independent-corrections-2026-11-12.md"),
-        ("Qwen generation defaults", QWEN),
-        ("Exact matched-pair sensitivity analysis", "https://pmc.ncbi.nlm.nih.gov/articles/PMC9447366/"),
-        ("High-dimensional norm concentration and near-orthogonality (Vershynin, 1st ed., Thm. 3.1.1, Remark 3.2.5)",
+        ("1. Hu et al. (2026), ExTra (arXiv:2606.24994)", "https://arxiv.org/abs/2606.24994"),
+        ("2. Qiu et al. (2025/2026), ES at Scale (arXiv:2509.24372)", "https://arxiv.org/abs/2509.24372"),
+        ("3. Hayes et al. (2026), Beyond the Best Guess (arXiv:2608.12679)", "https://arxiv.org/abs/2608.12679"),
+        ("4. Conti et al. (2017), Novelty-seeking ES (arXiv:1712.06560)", "https://arxiv.org/abs/1712.06560"),
+        ("5. Zhou et al. (2025), EVOL-RL (arXiv:2509.15194)", "https://arxiv.org/abs/2509.15194"),
+        ("6. Li et al. (2025), DARLING (arXiv:2509.02534)", "https://arxiv.org/abs/2509.02534"),
+        ("7. Dai et al. (2026), AC/DC (arXiv:2604.14969)", "https://arxiv.org/abs/2604.14969"),
+        ("8. Chen et al. (2021), pass@k (arXiv:2107.03374)", "https://arxiv.org/abs/2107.03374"),
+        ("9. Pinned MiniLM 256-token limit (sentence_bert_config.json)", f"https://huggingface.co/{config['embedding_id']}/blob/{config['embedding_revision']}/sentence_bert_config.json"),
+        ("10. Python 3.12 expression syntax reference", "https://docs.python.org/3.12/reference/expressions.html"),
+        ("11. Scientific audit & evidence limits (2026-11-26)", REVIEW_URL if summary.get("scientific_audit") else
+         f"{REPOSITORY}/blob/main/reports/independent-corrections-2026-11-12.md"),
+        ("12. Pinned Qwen generation_config.json defaults", QWEN),
+        ("13. Fay & Lumbard (2021), Exact McNemar CI (PMC9447366)", "https://pmc.ncbi.nlm.nih.gov/articles/PMC9447366/"),
+        ("14. Vershynin, HDP 1st ed., Thm. 3.1.1 & Remark 3.2.5",
          "https://www.math.uci.edu/~rvershyn/papers/HDP-book/HDP-1.pdf"),
-        ("Independent review, 2026-12-05", NEURIPS_REVIEW_URL),
-        ("Immutable raw responses, configurations and logs", evidence_url),
-        (
-            "Research protocol and source",
-            "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training",
-        ),
+        ("15. Independent NeurIPS-style review (2026-12-05)", NEURIPS_REVIEW_URL),
+        ("16. Independent CPU fact-check & audit (2026-12-06)", INDEPENDENT_AUDIT_URL),
+        ("17. Immutable raw responses, configs and logs (HF Hub)", evidence_url),
+        ("18. Research protocol, source and manifests (GitHub)", REPOSITORY),
     ]
     paragraph("References", "Heading2")
     links = [Paragraph(f'<link href="{url}" color="#185b96">{html.escape(label)}</link>', styles["Reference"])
@@ -1252,8 +1355,9 @@ def write_paper(path: Path, experiment: dict, summary: dict, figures: Path, tabl
                                       ("BOTTOMPADDING", (0, 0), (-1, -1), 1)]))
     story.append(bibliography)
     paragraph(
-        "<b>AI statement.</b> Codex wrote this codebase and paper; Claude Code wrote the 2026-12-05 audit revisions "
-        "(dose, divergence, answer-form and replay analyses and the corresponding text). Human cleanup and rewriting are in progress. "
+        "<b>AI statement.</b> Codex wrote the initial codebase and paper; Claude Code wrote the 2026-12-05 audit revisions "
+        "(dose, divergence, answer-form and replay analyses and the corresponding text); Antigravity performed the 2026-12-06 "
+        "independent CPU-only fact-check and fixes. Human cleanup and rewriting are in progress. "
         "A human provided the exact specification that was executed.",
     )
 
@@ -1295,34 +1399,146 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
         figures /= slug
     reports.mkdir(parents=True, exist_ok=True)
     if summary.get("recovery"):
+        cont_receipt = read_json(Path("reports/publication-continuation-seed0-gen100.json"), {})
+        restart_url = (
+            f"{cont_receipt['artifacts']}/tree/{cont_receipt['revisions']['artifacts']}/restart-parent"
+            if cont_receipt.get("artifacts") and cont_receipt.get("revisions", {}).get("artifacts")
+            else f"{REPOSITORY}/blob/main/configs/continuation-recovery.json"
+        )
         (reports / "experiment-continuation-interrupted.md").write_text(
-            "# Interrupted continuation: incomplete\n\n" + recovery_description(experiment)
+            f'# Interrupted continuation: incomplete\n\nLibor "Burny" Burian · {AFFILIATION} · {report_date().date().isoformat()}\n\n'
+            + recovery_description(experiment)
             + "\n\nNo paired generation-100 endpoint was available under the expired allowance. "
             "The recovery registration was published before any fresh held-out evaluation. "
-            "The source files and original deadlines remain immutable in restart-parent/.\n\n"
-            "[Recovery registration](preregistration-recovery.md). [Pinned source evidence](../configs/continuation-recovery.json).\n",
+            f"The source files and original deadlines remain immutable in [`restart-parent/`]({restart_url}).\n\n"
+            "[Original continuation registration](preregistration-continuation.md). "
+            "[Recovery registration](preregistration-recovery.md). "
+            "[Pinned source evidence](../configs/continuation-recovery.json). "
+            "[Recovered continuation report](experiment-continuation-seed0-gen100.md).\n",
             encoding="utf-8", newline="\n",
         )
     plot_results(directory, summary, figures)
+    split = summary.get("primary_split", "test")
     primary = summary["primary"]
     comparison = (
         f"Paired difference: {primary['difference'] * 100:.3f} percentage points; 95% interval "
-        f"[{primary['low'] * 100:.3f}, {primary['high'] * 100:.3f}]; {primary['n']} paired test problems."
+        f"[{primary['low'] * 100:.3f}, {primary['high'] * 100:.3f}]; {primary['n']} paired {split} problems."
         if primary
         else "The registered paired endpoint is incomplete or not yet available."
     )
+    receipt_file = "publication-continuation-seed0-gen100.json" if continued else "publication.json"
+    pub_audit_file = "publication-audit-continuation-seed0-gen100.json" if continued else "publication-audit.json"
+    notes_link = (
+        "[continuation interpretation](analysis-notes-continuation.md) and [pilot analysis notes](analysis-notes.md)"
+        if continued
+        else "[analysis notes](analysis-notes.md)"
+    )
+    extra_reg_links = (
+        "Also see the [initial continuation registration](preregistration-continuation.md), "
+        "[initial continuation config](../configs/continuation.json), "
+        "[fresh data hashes](../data/continuation/manifest.json), and "
+        "[interrupted attempt record](experiment-continuation-interrupted.md). "
+        if continued
+        else ""
+    )
+    revision_record = (
+        {
+            "pre_restart_continuation_code_revision": experiment.get("training_code_revision"),
+            "recovery_code_revision": experiment.get("code_revision"),
+            "recovery_summary": {
+                k: v for k, v in (summary.get("recovery") or {}).items()
+                if k in ("source_status", "source_generations", "pending_generation", "saved_candidates",
+                         "source_deadline", "new_started_at", "new_deadline", "last_recorded_event", "reason")
+            },
+        }
+        if summary.get("recovery")
+        else {
+            "initial_code_revision": experiment.get("code_revision"),
+            "training_code_revision": experiment.get("training_code_revision", experiment.get("code_revision")),
+        }
+    )
+    cfg = experiment.get("config", {})
+    main_obs = summary["methods"].get("main", {}).get("training_observations", {})
+    main_strength = main_obs.get("treatment_strength") or {}
+    main_diag = main_obs.get("weight_diagnostic") or {}
+    mean_share_str = f"{100 * main_strength['mean_share']:.2f}%" if main_strength.get("mean_share") is not None else "n/a"
+    tiny_n = main_diag.get("candidates_tiny_positive_novelty", 0)
+    pos_n = main_diag.get("candidates_positive_novelty", 0)
+    hp_text = (
+        f"Hyperparameters (`N={cfg.get('population')}`, `σ={cfg.get('sigma')}`, `α={cfg.get('alpha')}`, "
+        f"`γ={cfg.get('novelty_weight')}`, `memory={cfg.get('memory_size')}`) follow "
+        "[ES at Scale Appendix A.1](https://arxiv.org/html/2509.24372v3) and "
+        "[ExTra Table 7](https://arxiv.org/html/2606.24994v1) as preregistered defaults, not claimed optima."
+    )
+    if continued:
+        rec = summary.get("recovery") or {}
+        src_gens = rec.get("source_generations") or {}
+        orig_acc = _percent(summary["methods"].get("original", {}).get(split, {}).get("accuracy"))
+        m_acc = _percent(summary["methods"].get("main", {}).get(split, {}).get("accuracy"))
+        c_acc = _percent(summary["methods"].get("reward_only", {}).get(split, {}).get("accuracy"))
+        target_g = (summary.get("continuation") or {}).get("target_generation", "target")
+        parent_g = (summary.get("continuation") or {}).get("parent_generation", "parent")
+        outage_note = (
+            f"an OS interruption stopped the initial continuation during control generation {src_gens.get('reward_only')} "
+            f"({rec.get('saved_candidates')} candidates saved) and that allowance expired ([interrupted record](experiment-continuation-interrupted.md)). "
+            f"Recovery resumed control training under a separately registered {cfg.get('total_seconds', 0) / 3600:g}-hour allowance "
+            "while reusing the completed main checkpoint unchanged. "
+            if rec
+            else ""
+        )
+        study_learnings = (
+            f"Study-specific learnings and deviations: {outage_note}"
+            f"Extending training to {target_g} generations moved {split} accuracy from {orig_acc} to {m_acc} (main) and {c_acc} (control), "
+            f"while both arms converged on subtraction-only templates rewarded by the 0.1 legality credit and declined on non-subtraction-solvable "
+            f"problems relative to generation {parent_g}. "
+            f"Averaging the novelty bonus across {cfg.get('probe_count')} fixed probes kept the applied novelty norm to {mean_share_str} "
+            f"of each main update on average ({tiny_n} of {pos_n} positive-novelty candidates had < 1e-5 float32 cosine rounding residue). "
+            f"{hp_text} Further runs require a new preregistration with larger novelty dose, independent seeds, and a placebo control."
+        )
+    else:
+        cal_phase = experiment.get("phases", {}).get("calibration", {})
+        cal_over = max(0.0, cal_phase.get("finished_at", 0.0) - cal_phase.get("deadline", 0.0)) if cal_phase else 0.0
+        pub_audit = read_json(Path("reports") / pub_audit_file, {})
+        pub_over = pub_audit.get("final_phase_overrun_seconds")
+        overrun_note = (
+            f"Calibration finished {cal_over:.3f} s past its phase boundary"
+            + (
+                f", and final Hub checkpoint uploads overran the final-phase allocation by {pub_over:.1f} s "
+                f"([publication audit]({pub_audit_file})) while staying inside the absolute deadline. "
+                if pub_over and pub_over > 0
+                else ". "
+            )
+            if cal_over > 0 or (pub_over and pub_over > 0)
+            else ""
+        )
+        failure_note = (
+            "a transient Windows `WinError 5` access lock during original-model sampled evaluation prompted a bounded "
+            "atomic-replacement retry repair (`runtime.py`), while preserving the failed snapshot for replay verification "
+            "([analysis notes](analysis-notes.md)). "
+            if summary.get("failures")
+            else ""
+        )
+        study_learnings = (
+            f"Study-specific learnings and deviations: {failure_note}{overrun_note}"
+            f"Averaging novelty across {cfg.get('probe_count')} fixed probes kept the applied novelty norm to {mean_share_str} "
+            f"of each main update on average ({tiny_n} of {pos_n} positive-novelty candidates had < 1e-5 float32 cosine rounding residue). "
+            f"{hp_text} Further training requires reviewing this pilot and preregistering follow-up studies."
+        )
     text = (
-        f'# {slug} experiment\n\nLibor "Burny" Burian · {report_date().date().isoformat()}\n\n'
+        f'# {slug} experiment\n\nLibor "Burny" Burian · {AFFILIATION} · {report_date().date().isoformat()}\n\n'
         + (continuation_description(experiment) + "\n\n" + markdown_table(continuation_table(summary)) + "\n\n" if continued else "")
         + (restart_replay_description(summary) + "\n\n" if summary.get("restart_replay_audit") else "")
         + correction_note(slug, audit) + "\n\n" + measurement_scope(summary) + "\n\n"
-        +
-        f"{summary['finding']}\n\n{comparison}\n\n{summary['interval_scope']}\n\n"
+        + f"{summary['finding']}\n\n{comparison}\n\n{summary['interval_scope']}\n\n"
         f"{outcome_description(summary)}\n\n"
         f"{summary['interval_caveat']}\n\n"
         f"{markdown_table(table)}\n\n{coverage_description(summary)}\n\n"
         f"{markdown_table(comparison_table(summary))}\n\n"
-        "All comparisons other than the final main-minus-control primary endpoint are descriptive secondary estimates with unadjusted intervals.\n\n"
+        "All comparisons other than the final main-minus-control primary endpoint are descriptive secondary estimates with unadjusted intervals. "
+        "Paired intervals use percentile problem bootstrapping ([bootstrap](https://en.wikipedia.org/wiki/Bootstrapping_%28statistics%29)); "
+        "post-hoc paired sensitivity uses an exact two-sided McNemar test ([McNemar, 1947](https://doi.org/10.1007/BF02295996); "
+        "[Fay & Lumbard, 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC9447366/)). Plain-language and technical definitions appear in the "
+        "[README glossary](../README.md#glossary).\n\n"
         f"![Accuracy]({figures.relative_to(reports).as_posix()}/accuracy.png)\n\n"
         f"![Training]({figures.relative_to(reports).as_posix()}/training.png)\n\n"
         f"## Probe performance, validity and resources\n\n{markdown_table(diagnostic_table(summary))}\n\n"
@@ -1333,8 +1549,11 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
            "The original model's older evaluation outcomes and token counts are reused from the pinned parent release. " if continued else "")
         + "Probes are training examples, not held-out data.\n\n"
         f"## Novelty intervention diagnostic\n\n{intervention_description(summary)}\n\n"
-        "See [analysis notes](analysis-notes.md) for when this descriptive check was added. "
-        f"The dose and divergence decomposition was added by the [2026-12-05 review]({NEURIPS_REVIEW_URL}).\n\n"
+        f"See {notes_link} for when these descriptive checks were added. "
+        "Shared-seed coefficient geometry follows high-dimensional Gaussian near-orthogonality "
+        "([Vershynin, *High-Dimensional Probability*, 1st ed., Thm. 3.1.1 & Remark 3.2.5](https://www.math.uci.edu/~rvershyn/papers/HDP-book/HDP-1.pdf)). "
+        f"The dose and divergence decomposition was added by the [2026-12-05 review]({NEURIPS_REVIEW_URL}) and audited in the "
+        f"[2026-12-06 independent CPU audit](reviews/independent-audit-2026-12-06.md).\n\n"
         + (f"![Dose and divergence]({figures.relative_to(reports).as_posix()}/dynamics.png)\n\n" if summary.get("arm_divergence") else "")
         + (f"## Answer forms (post hoc)\n\n{template_description(summary)}\n\n" if template_description(summary) else "")
         + f"![Pipeline]({figures.relative_to(reports).as_posix()}/architecture.png)\n\n"
@@ -1343,19 +1562,26 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
         "Sampled diversity counts distinct correct canonical ASTs within each problem, then averages over complete sampled groups, including zeros. "
         "This is syntactic diversity; algebraically equivalent expressions may count separately.\n\n"
         f"## Method and scope\n\nSee the [preregistration]({registration}), [configuration](../configs/{config_file}), "
-        "[data hashes](../data/manifest.json), and [literature audit](../docs/literature.md). "
+        "[data hashes](../data/manifest.json), [literature audit](../docs/literature.md), [source correspondence](../docs/source-conformance.md), "
+        f"[publication receipt]({receipt_file}), and [publication audit]({pub_audit_file}). {extra_reg_links}"
         "This is an adaptation of [ExTra](https://arxiv.org/abs/2606.24994) and "
-        "[ES at Scale](https://arxiv.org/abs/2509.24372), not a reproduction. "
+        "[ES at Scale](https://arxiv.org/abs/2509.24372), not a reproduction; the reward-only control is motivated by "
+        "[Beyond the Best Guess](https://arxiv.org/abs/2608.12679) alongside earlier control-domain novelty-seeking ES "
+        "([Conti et al., 2017](https://arxiv.org/abs/1712.06560)). The synthetic arithmetic task departs from classical Countdown "
+        "([Hutton](https://people.cs.nott.ac.uk/pszgmh/countdown.pdf)). Base models: "
+        "[Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) and "
+        "[all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2). "
         "The archive gate uses exact correctness; positive legality reward is insufficient. "
         "Validation does not choose the final checkpoint. "
         "Amendment A replaces combined-reward ranks with population-z-scored task reward plus post-normalization novelty. "
         "It was published after calibration and partial original-model evaluation, before either trained condition. "
         "The run records describe both pilot arms as starting from original pretrained weights with the amended rule from generation one; "
         "generation-zero tensors were not retained. "
-        + (replay_description() or "They are unavailable for an independent equality check.") + "\n\n"
+        + ((replay_description() + " ([replay record](reviews/optimizer-replay-2026-12-05.json))")
+           if replay_description() else "They are unavailable for an independent equality check.") + "\n\n"
         + model_description(summary) + "\n\n"
         "## Recorded measurements\n\nAll values below come from persisted outcomes. Missing conditions remain missing. "
-        "Population training accuracy is distinct from unperturbed master validation and held-out test accuracy.\n\n"
+        "Population training accuracy is distinct from unperturbed master validation and held-out evaluation accuracy.\n\n"
         "```json\n"
         + json.dumps(
             {
@@ -1373,15 +1599,16 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
                 "protocol_amendments": summary["protocol_amendments"],
                 "execution_repairs": summary["execution_repairs"],
                 "recovery_audit": summary["recovery_audit"],
-                "initial_code_revision": experiment.get("code_revision"),
-                "training_code_revision": experiment.get("training_code_revision", experiment.get("code_revision")),
+                "historical_audit_fields_note": summary.get("historical_audit_fields"),
+                **revision_record,
             }, indent=2,
         ) + "\n```\n\n"
-        "ExTra's pinned memory helper does not itself filter embedding insertion by correctness (see the linked source correspondence). "
+        "ExTra's pinned memory helper does not itself filter embedding insertion by correctness "
+        "(see [source correspondence](../docs/source-conformance.md)). "
         "Explicit Boolean masking and separate score/append operations implement the intended experiment. "
         "FP32 master reconstruction avoids repeated BF16 perturbation subtraction. "
         "Tests exercise interrupted candidate replay, archive RNG restoration, deadline preservation and exact arithmetic. "
-        "Hyperparameters are preregistered choices, not claimed optima. Further training requires reviewing this pilot.\n\n"
+        + study_learnings + "\n\n"
         "## Limitations\n\nOne seed; synthetic arithmetic; embedding-proxy and probe-overfitting risks; "
         "no general-language benchmark; descriptive secondary analyses. Bootstrap intervals omit seed variability. "
         "CPU tests, reporting, audits and backups overlapped training, so timing is not an isolated systems benchmark.\n"
@@ -1390,9 +1617,49 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
     refresh_readme(output_root / "README.md", summary, table)
     # A per-study registry makes aggregation independent of regeneration order.
     atomic_json(reports / "summaries" / f"{slug}.json", summary)
-    aggregate = "# All experiments\n\nEach study below is regenerated from its own raw records. "
-    aggregate += "Probes are training data; sampled pass@k always uses the original test subset.\n"
-    for saved in sorted((reports / "summaries").glob("*.json"), key=lambda path: (path.stem != "pilot", path.stem)):
+    aggregate = (
+        f'# All experiments\n\nLibor "Burny" Burian · {AFFILIATION} · {report_date().date().isoformat()}\n\n'
+        "Each study below is regenerated from its own raw records. "
+        "Probes are training data; sampled pass@k ([Chen et al., 2021](https://arxiv.org/abs/2107.03374)) always uses the original test subset. "
+        "Plain-language and technical definitions are in the [README glossary](../README.md#glossary).\n\n"
+        "| Study | Architecture | Training method | Data / primary split | Generations | Main accuracy | Control accuracy | Main − control (95% CI) |\n"
+        "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+    )
+    saved_paths = sorted((reports / "summaries").glob("*.json"), key=lambda path: (path.stem != "pilot", path.stem))
+    for saved in saved_paths:
+        item = read_json(saved, {})
+        sp = item.get("primary_split", "test")
+        gens = (item.get("arm_divergence") or {}).get("generations", "—")
+        m_acc = _percent(item.get("methods", {}).get("main", {}).get(sp, {}).get("accuracy"))
+        c_acc = _percent(item.get("methods", {}).get("reward_only", {}).get(sp, {}).get("accuracy"))
+        pr = item.get("primary")
+        diff_str = (
+            f"{100 * pr['difference']:+.2f} pp [{100 * pr['low']:+.2f}, {100 * pr['high']:+.2f}]"
+            if pr else "incomplete"
+        )
+        exp_info = item.get("export") or {}
+        arch = exp_info.get("architecture") or {}
+        arch_desc = (
+            f"{item.get('model_id', '—')} ({arch.get('num_hidden_layers')}L, d={arch.get('hidden_size')}, "
+            f"{exp_info.get('parameter_elements', 0) / 1e6:.1f}M)"
+            if arch.get("num_hidden_layers")
+            else str(item.get("model_id", "—"))
+        )
+        sp_n = item.get("methods", {}).get("main", {}).get(sp, {}).get("n", "—")
+        aggregate += (
+            f"| [{saved.stem}](experiment-{saved.stem}.md) | {arch_desc} | "
+            f"Full-weight ES (γ={item.get('novelty_weight', '—')}, seed {item.get('seed', '—')}) | "
+            f"`{sp}` ({sp_n}) | {gens} | {m_acc} | {c_acc} | {diff_str} |\n"
+        )
+    if (reports / "experiment-continuation-interrupted.md").exists():
+        rec_info = summary.get("recovery") or {}
+        rec_gens = rec_info.get("source_generations") or {}
+        aggregate += (
+            f"| [continuation-interrupted](experiment-continuation-interrupted.md) | {summary.get('model_id', '—')} | "
+            f"Interrupted before control completion | Expired allowance | main {rec_gens.get('main', '—')}, "
+            f"control {rec_gens.get('reward_only', '—')} | — | — | incomplete |\n"
+        )
+    for saved in saved_paths:
         item = read_json(saved, {})
         aggregate += f"\n## {saved.stem}\n\n{item['finding']}\n\n{markdown_table(result_table(item))}\n\n"
         aggregate += f"{outcome_description(item)}\n\n"
@@ -1401,11 +1668,14 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
         aggregate += f"[Full report](experiment-{saved.stem}.md).\n"
         if item.get("scientific_audit"):
             aggregate += f"\n{audit_description(item['scientific_audit'])} [Audit]({REVIEW_URL}).\n"
-    aggregate += ("\nES evaluates random parameter perturbations and weights their update by measured reward. "
+    aggregate += ("\n**In plain terms:** ES evaluates random parameter perturbations and weights their update by measured reward. "
                   "Main adds correct-response novelty; control uses task reward alone. The original pretrained checkpoint is frozen. "
                   "Both trained arms use the same rotating training problems and fixed probes. There are no executed scratch, "
                   "random-search or archive-ablation studies in this release.\n\n"
-                  "[Method and architecture](../README.md). [Scientific evidence and limitations](reviews/scientific-audit-2026-11-26.md).\n")
+                  "[Method, glossary and architecture](../README.md). "
+                  "[Interrupted continuation record](experiment-continuation-interrupted.md). "
+                  "[Scientific evidence and limitations](reviews/scientific-audit-2026-11-26.md). "
+                  "[Independent CPU audit (2026-12-06)](reviews/independent-audit-2026-12-06.md).\n")
     (reports / "all-experiments.md").write_text(aggregate, encoding="utf-8", newline="\n")
     site = output_root / "docs/site"
     if continued:
@@ -1418,6 +1688,20 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
                           "replay": replay_description(), "review": NEURIPS_REVIEW_URL}
     atomic_json(site / "status.json", state)
     (site / ".nojekyll").touch()
+    arm_roles = {
+        "main": (
+            f"This checkpoint is the **novelty-augmented ES (`main`) arm** (seed {experiment['config']['seed']}, "
+            f"novelty coefficient γ = {experiment['config']['novelty_weight']}), which adds correctness-gated nearest-neighbor "
+            "embedding novelty ([ExTra](https://arxiv.org/abs/2606.24994)) after population z-scoring of task reward "
+            "([ES at Scale](https://arxiv.org/abs/2509.24372))."
+        ),
+        "reward_only": (
+            f"This checkpoint is the **matched reward-only ES (`reward_only`) control arm** (seed {experiment['config']['seed']}, "
+            "novelty coefficient γ = 0), trained with the identical perturbation seeds, prompt schedule, and settings as `main` "
+            "using z-scored task reward alone ([ES at Scale](https://arxiv.org/abs/2509.24372); control motivation: "
+            "[Beyond the Best Guess](https://arxiv.org/abs/2608.12679))."
+        ),
+    }
     for condition in ("main", "reward_only"):
         model_dir = release / condition / "model"
         if (directory / condition / "model").exists():
@@ -1426,31 +1710,44 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
             (model_dir / "README.md").write_text(
                 f"---\nlicense: apache-2.0\nbase_model: {config['model_id']}\nlibrary_name: transformers\n"
                 "pipeline_tag: text-generation\ntags:\n- evolution-strategies\n- countdown\n---\n\n"
-                f"# Novelty ES {slug}: {condition}\n\n"
+                f'# Novelty ES {slug}: {condition}\n\nLibor "Burny" Burian · {AFFILIATION} · {report_date().date().isoformat()}\n\n'
+                + arm_roles[condition] + "\n\n"
                 + (continuation_description(experiment) + "\n\n" if continued else "")
                 + summary["finding"]
                 + "\n\n" + outcome_description(summary) + "\n\n"
                 + "".join(f"{extra}\n\n" for extra in (dynamics_description(summary), template_description(summary)) if extra)
                 + markdown_table(table)
-                + "\n\n" + measurement_scope(summary) + "\n\n" + correction_note(slug, audit)
-                + "\n\nResearch-only arithmetic adaptation, with no evidence of general language improvements. "
+                + "\n\n" + measurement_scope(summary, for_card=True) + "\n\n" + correction_note(slug, audit)
+                + "\n\nMethod and statistical references: [ExTra](https://arxiv.org/abs/2606.24994), "
+                "[ES at Scale](https://arxiv.org/abs/2509.24372), [Beyond the Best Guess](https://arxiv.org/abs/2608.12679), "
+                f"[Qwen2.5-0.5B-Instruct](https://huggingface.co/{config['model_id']}), "
+                f"[all-MiniLM-L6-v2](https://huggingface.co/{config['embedding_id']}), "
+                "[Chen et al. pass@k](https://arxiv.org/abs/2107.03374), "
+                "[Fay & Lumbard exact McNemar](https://pmc.ncbi.nlm.nih.gov/articles/PMC9447366/), and "
+                "[Vershynin HDP](https://www.math.uci.edu/~rvershyn/papers/HDP-book/HDP-1.pdf).\n\n"
+                "Research-only arithmetic adaptation, with no evidence of general language improvements. "
                 "Intervals exclude training-seed variability. See the full preregistration, source, provenance and limitations at "
-                "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training .\n\n"
-                f"Base revision: `{config['model_revision']}`. Training and evaluation use the recorded seed and configuration.\n",
+                f"[GitHub repository]({REPOSITORY}).\n\n"
+                f"Base revision: `{config['model_revision']}`. Training and evaluation use seed `{config['seed']}` and the recorded configuration.\n",
                 encoding="utf-8", newline="\n",
             )
     # The artifact repository is a documented research release, not a flat example dataset.
     # Hub card format: https://huggingface.co/docs/hub/datasets-cards .
+    audit_inventory = (
+        "fork, restart-preparation and restart-replay audits"
+        if continued
+        else "initialization and storage-recovery audits"
+    )
     (release / "README.md").write_text(
         "---\nlicense: apache-2.0\nlanguage:\n- en\ntags:\n- evolution-strategies\n- reproducibility\n---\n\n"
-        f"# Novelty ES {slug} evidence\n\n" + summary["finding"] + "\n\n"
+        f'# Novelty ES {slug} evidence\n\nLibor "Burny" Burian · {AFFILIATION} · {report_date().date().isoformat()}\n\n'
+        + summary["finding"] + "\n\n"
         + "".join(f"{extra}\n\n" for extra in (dynamics_description(summary), template_description(summary)) if extra)
         + markdown_table(table)
         + "\n\n" + measurement_scope(summary) + "\n\n" + correction_note(slug, audit)
         + ("\n\n" + continuation_description(experiment) if continued else "")
-        + "\n\n" + summary["interval_scope"] + "\n\n"
-        "This repository contains raw evaluations, timestamped generation traces, configuration and code provenance, "
-        "initialization and recovery audits, and the final resumable FP32 training checkpoints. "
+        + "\n\nThis repository contains raw evaluations, timestamped generation traces, configuration and code provenance, "
+        f"{audit_inventory}, and the final resumable FP32 training checkpoints. "
         "Inference-ready BF16 models are separate items in the same Hugging Face collection. "
         "The checkpoints contain master tensors, RNG states, archive, cursor and the original absolute deadline. "
         "They preserve the completed run; loading them does not grant a new training allowance. "
@@ -1459,11 +1756,13 @@ def report(directory: Path, output_root: Path = Path("."), *, staged: bool = Fal
         "Documentation corrections are dated separately; use the original pinned revision to verify that original manifest. "
         "The original upload receipt records immutable Hub commit revisions.\n\n"
         "The source, synthetic datasets and their hashes, frozen configuration, dependency lock, detailed report and PDF are at "
-        "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training . "
-        "Follow [restoration and staged reporting](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/docs/continuation.md), "
+        f"[GitHub repository]({REPOSITORY}). "
+        f"Follow [restoration and staged reporting]({REPOSITORY}/blob/main/docs/continuation.md), "
         "including the separate model exports, then use `novelty-es report-all` with explicit input and output directories. "
         "The method adapts [ExTra](https://arxiv.org/abs/2606.24994) and "
-        "[ES at Scale](https://arxiv.org/abs/2509.24372); it is not a reproduction. "
+        "[ES at Scale](https://arxiv.org/abs/2509.24372) (with control motivation from "
+        "[Beyond the Best Guess](https://arxiv.org/abs/2608.12679) and pass@k from "
+        "[Chen et al., 2021](https://arxiv.org/abs/2107.03374)); it is not a reproduction. "
         "Amendment A preceded all training updates but followed calibration and partial original-model evaluation. "
         "This single-seed arithmetic study provides no evidence about general language quality or seed robustness.\n",
         encoding="utf-8", newline="\n",

@@ -268,3 +268,84 @@ def test_replay_description_reports_matches_controls_and_limits(tmp_path, monkey
                                            "negative_controls": [{"name": "swapped arm coefficients", "identical": True}]})
     text = reporting.replay_description()
     assert "reproduced 1 of 2" in text and "unexpectedly matched" in text and "inferred" not in text
+
+
+def test_continuation_text_cards_and_dashboard_avoid_pilot_bleeds_and_stale_claims(tmp_path):
+    """Continuation descriptions, cards, audit prose and dashboard state match the 2026-12-06 audit fixes."""
+    from pathlib import Path
+
+    from novelty_es.audit_reporting import audit_description
+    from novelty_es.dashboard import dashboard_state
+    from novelty_es.reporting import dynamics_description, outcome_description
+
+    config = json.loads(Path("configs/continuation-recovery.json").read_text(encoding="utf-8"))
+    config["bootstrap_replicates"] = 50
+    _, manifest = experiment_data(config, Path("data"))
+    manifest["splits"]["fresh"]["count"] = 2
+    recovery = {
+        **config["recovery"],
+        "preserved_exactly": True,
+        "source_phases": {"reward_only": {"started_at": 1794074074.0}},
+    }
+    run_dir, out_dir = tmp_path / "run", tmp_path / "out"
+    atomic_json(run_dir / "experiment.json", {
+        "config": config, "dataset_manifest": manifest, "phase": "complete",
+        "code_revision": "66884b2e5e07089e",
+        "initial_code_revision": "93a409e93900b695",
+        "recovery": recovery,
+        "continuation": {"parent_generation": 19, "target_generation": 100},
+    })
+    graded = [
+        {"problem_id": f"fresh-{i:05d}", "prompt": "p", "numbers": [10, 3, 2], "target": 5, "correct": i == 0,
+         "valid": True, "reward": 1.0 if i == 0 else 0.1, "structure": "(- (- 10 3) 2)",
+         "response": "<answer>10-3-2</answer>", "truncated": False, "generated_tokens": 5}
+        for i in range(2)
+    ]
+    metrics = {
+        "main": [{"generation": 1, "quality": 0.5, "novelty": 0.03125, "accuracy": 0.5,
+                  "responses": 2, "generated_tokens": 4, "truncated": 0, "candidate_quality": [0.0, 1.0],
+                  "candidate_novelty": [0.0, 0.0625], "candidate_weights": [-1.0, 1.0625]}],
+        "reward_only": [{"generation": 1, "quality": 0.5, "novelty": 0.0, "accuracy": 0.5,
+                         "responses": 2, "generated_tokens": 4, "truncated": 0, "candidate_quality": [0.0, 1.0],
+                         "candidate_novelty": [0.0, 0.0], "candidate_weights": [-1.0, 1.0]}],
+    }
+    for name in ("original", "main", "reward_only"):
+        atomic_json(run_dir / name / "evaluation.json", {"training_complete": True, "seconds": 1.0, "sets": {"fresh": graded}})
+        if name in metrics:
+            atomic_json(run_dir / name / "metrics.json", metrics[name])
+    audit_payload = {
+        "date": "2026-11-26",
+        "study_stage": "added generations 20–100",
+        "malformed_training": {"main": 39, "reward_only": 37},
+        "changed_probe_gates": 1,
+        "changed_probe_gates_by_arm": {"main": 0, "reward_only": 1},
+        "strict_primary": {
+            "difference": -0.00341796875,
+            "low": -0.01025390625,
+            "high": 0.00341796875,
+            "main_only": 21,
+            "control_only": 28,
+            "exact_two_sided_p": 0.3916029105474905,
+        },
+        "repetition_penalty": 1.1,
+    }
+    summary = report(run_dir, out_dir, staged=True, audit=audit_payload)
+    assert "preserved_exactly" not in summary["recovery"]
+    dyn = dynamics_description(summary)
+    assert "1/N of the novelty" not in dyn and "for this pilot" not in dyn
+    assert "within-generation sibling comparisons" in dyn
+    out = outcome_description(summary)
+    assert "measured below" not in out and "three/four-number test problems" not in out
+    card = (out_dir / "releases/continuation-seed0-gen100/README.md").read_text(encoding="utf-8")
+    assert card.count("does not measure training-seed variability") <= 1
+    exp_md = (out_dir / "reports/experiment-continuation-seed0-gen100.md").read_text(encoding="utf-8")
+    assert "pre_restart_continuation_code_revision" in exp_md and "recovery_code_revision" in exp_md
+    assert "1/N of the novelty" not in exp_md and "reviewing this pilot" not in exp_md
+    audit_text = audit_description(audit_payload)
+    assert "1 changes" not in audit_text and "1 change" in audit_text
+    assert "0 in the novelty arm" in audit_text and "1 in the control arm" in audit_text
+    atomic_json(run_dir / "summary.json", summary)
+    state = dashboard_state(run_dir)
+    assert state["narrative"]["dynamics"] and state["narrative"]["review"].startswith("https://")
+    html = Path("web/index.html").read_text(encoding="utf-8")
+    assert "Math.max(0, v??0)" not in html and "example-heading" in html

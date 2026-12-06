@@ -10,7 +10,7 @@ https://neurips.cc/Conferences/2025/ReviewerGuidelines . Earlier audits are trea
 import json
 from pathlib import Path
 
-from .analysis import subtraction_template_dominates
+from .analysis import subtraction_template_status
 
 DATE = "2026-12-05"
 REVIEW = Path(f"reports/reviews/neurips-review-{DATE}.md")
@@ -123,8 +123,9 @@ def _independent_section(checks: dict) -> list[str]:
                  "Max coefficient error", "Held-out IDs / multisets in training prompts"], training),
         rounding,
         "",
-        *([f"Evaluation-only prompts outside training ({'; '.join(notes)}) score the unperturbed master; no update uses "
-           "their rewards. Calibration validation runs after the synthetic calibration update has been saved "
+        *([f"Evaluation-only prompts outside training ({'; '.join(notes)}) score the unperturbed calibration or base master; "
+           "no training update uses their rewards. Calibration validation runs on the calibration master after the synthetic "
+           "timing update has been saved, and that master is discarded before training "
            "([`training.py`](../../src/novelty_es/training.py), `calibrate`).", ""] if notes else []),
         f"Problem multisets shared between splits: {sum(shared.values())} across {len(shared)} split pairs; duplicates within splits: "
         f"{sum(duplicates.values())}.",
@@ -198,12 +199,15 @@ def _template_findings(summaries: dict) -> str:
         if not all(templates.get(name) for name in ("original", "main", "reward_only")):
             continue
         trained = [templates[name] for name in ("main", "reward_only")]
-        if subtraction_template_dominates(summary):
+        status = subtraction_template_status(summary)
+        if status == "both_majority":
             concentrated = all(t["accuracy_subtraction_solvable"] > t["accuracy_not_subtraction_solvable"] for t in trained)
             sentences.append(f"In the {study} study most correct answers of both trained arms are subtraction-only"
                              + (", and accuracy is concentrated on problems that a subtraction-only tree can solve." if concentrated else "."))
-        else:
+        elif status == "both_minority":
             sentences.append(f"In the {study} study fewer than half of either trained arm's correct answers are subtraction-only.")
+        else:
+            sentences.append(f"In the {study} study subtraction-only answers do not form a majority in both trained arms.")
         capped.append(all(templates["original"]["truncated"] > t["truncated"] for t in trained))
     if capped and all(capped):
         sentences.append(("In every study the" if len(capped) > 1 else "The") + " original model reaches the token cap more often than "
@@ -308,16 +312,21 @@ TEXT = {
     ],
     "changes": [
         "Added the dose, divergence and answer-form analyses to every report, paper, model card and the site.",
-        "Qualified claims that the comparison isolates or determines a novelty benefit; corrected the common-bonus rationale.",
+        "Qualified claims that the comparison isolates or determines a novelty benefit; discussed the common-bonus decomposition "
+        "(note: the 2026-12-06 independent audit corrected the initial 1/N independence wording because sibling comparisons couple candidates).",
         "Added the GPU optimizer replay, the independent recomputation and the upstream reward comparison as dated evidence.",
-        "Added missing source deviations (Countdown reward and prompt, deviation estimator, novelty range and gate) to "
-        "[source conformance](../../docs/source-conformance.md).",
+        "Added missing source deviations (Countdown reward and prompt, z-score precision, novelty range and gate) to "
+        "[source conformance](../../docs/source-conformance.md) "
+        "(note: the 2026-12-06 independent audit confirmed `archive/es_fine-tuning_countdown.py` L329–330 uses NumPy ddof=0, not `torch.std`).",
         "Fixed paper metadata: distinct titles, affiliation, architecture diagram, four fixed examples per arm, AI statement.",
     ],
     "revision": [
         "Compared every bootstrap implementation in the repository on the raw records (Statistics).",
         "The dynamics figure's two panels now share one generation axis.",
         "The papers' replay sentence now names the intermediate checkpoints that also matched.",
+        "Independent CPU-only fact-check (2026-12-06): corrected the sibling-coupled common-bonus math, corrected the upstream "
+        "`archive/es_fine-tuning_countdown.py` NumPy `ddof=0` reading, and documented full findings in "
+        "[independent-audit-2026-12-06.md](independent-audit-2026-12-06.md).",
     ],
     "open": [
         "Placebo/shuffled-novelty control, registered larger γ or per-probe bonus, more seed pairs.",

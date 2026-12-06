@@ -62,6 +62,10 @@ PLANS = {
     '2026-12-06': dict(folder='reports/reviews', article='neurips-review-2026-12-05.md',
                        prior='reports/reviews/publication-2026-12-05.json',
                        evidence=('bootstrap-agreement-2026-12-06.json',)),
+    # Independent CPU-only fact-check revision chaining from the 2026-12-06 receipt.
+    '2026-12-06-audit': dict(folder='reports/reviews', article='independent-audit-2026-12-06.md',
+                             prior='reports/reviews/publication-2026-12-06.json',
+                             evidence=('independent-audit-2026-12-06.json',)),
 }
 
 

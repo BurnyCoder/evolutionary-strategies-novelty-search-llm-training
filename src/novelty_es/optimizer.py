@@ -19,9 +19,11 @@ import torch
 def z_scores(values: list[float] | torch.Tensor) -> torch.Tensor:
     """ES at Scale population z-scores; equal quality contributes exactly zero.
 
-    Algorithm 2 supplies the equation. The pinned reward_shaping.py uses a 1e-8
-    denominator stabilizer and its trainer uses NumPy's population standard deviation.
-    This implements the mathematical rule independently; it does not copy that source.
+    Algorithm 2 supplies the equation. Both the refactored trainer (es_trainer.py L389) and the
+    archived Countdown script (archive/es_fine-tuning_countdown.py L329-330) use NumPy's population
+    standard deviation (ddof=0: https://numpy.org/doc/stable/reference/generated/numpy.ndarray.std.html)
+    with a 1e-8 denominator stabilizer (reward_shaping.py). This implements the mathematical rule
+    independently; it does not copy that source.
     """
     scores = torch.as_tensor(values, dtype=torch.float64)
     if scores.ndim != 1 or not len(scores) or not torch.isfinite(scores).all():
@@ -35,11 +37,17 @@ def candidate_weights(quality: list[float] | torch.Tensor, novelty: list[float] 
     """Apply ExTra's ordering to ES: normalize task quality, then add raw novelty.
 
     The population replaces GRPO's rollout group; this is an ES/ExTra adaptation.
-    The sum is not re-centered or ranked, as in ExTra Eq. 2. In ES the part of the bonus
-    shared by all N candidates (its population mean c) adds c * sum_i eps_i to the update.
-    Because eps_i is independent of the other candidates' bonuses, the expectation of that
-    term is 1/N of the novelty term's expected update; the rest is variance. Between-candidate
-    novelty differences carry the remaining (N - 1)/N (audit note, 2026-12-05).
+    The sum is not re-centered or ranked, as in ExTra Eq. 2. Decomposing the novelty
+    term b_i = coefficient * novelty_i into centered (b_i - c) plus population mean
+    c = (1/N) * sum_j b_j adds c * sum_i eps_i to the update. Only if each b_j were
+    independent of sibling perturbations eps_i (i != j), as in history-only novelty,
+    would E[c * sum_i eps_i] equal (1/N) * E[sum_i b_i eps_i]. Because CorrectMemory.score
+    includes within-generation siblings in the reference pool, b_j depends on eps_i for
+    i != j, so E[b_j eps_i] != 0 in general (for N=2 with empty history and identical
+    correct embeddings, E[c * (eps_1 + eps_2)] = 0; for general N with probe success
+    probability p, the expectation fraction is (1 - N*p) / (N * (1 - p))). Retaining the
+    uncentered mean still adds perturbation variance from uncoupled directions
+    (corrected 2026-12-06 independent audit).
     """
     normalized = z_scores(quality)
     bonus = torch.as_tensor(novelty, dtype=torch.float32)

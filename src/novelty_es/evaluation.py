@@ -1,4 +1,8 @@
-"""Resumable held-out inference with frozen problem and sampling schedules."""
+"""Resumable held-out inference with frozen problem and sampling schedules.
+
+Deterministic problem sampling: https://docs.python.org/3.12/library/random.html .
+Timing: https://docs.python.org/3.12/library/time.html#time.perf_counter .
+"""
 
 import json
 import random

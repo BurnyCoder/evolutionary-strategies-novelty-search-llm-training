@@ -21,6 +21,8 @@ class CorrectMemory:
     """Store only correct embeddings per probe, with reproducible bounded insertion."""
 
     def __init__(self, capacity: int, seed: int):
+        if capacity < 1:
+            raise ValueError("Archive capacity must be at least 1")
         self.capacity = capacity
         self.history: dict[int, torch.Tensor] = {}
         self.rng = torch.Generator().manual_seed(seed)
@@ -37,7 +39,12 @@ class CorrectMemory:
         return F.normalize(embeddings.detach().float().cpu(), dim=-1)
 
     def score(self, embeddings: torch.Tensor, correct: torch.Tensor) -> torch.Tensor:
-        """Score against immutable history and all other correct candidate siblings."""
+        """Score against immutable history and all other correct candidate siblings.
+
+        Cosine similarities are clamped to [-1, 1], giving per-probe novelty in [0, 2]
+        (and 1.0 when the reference pool is empty). Identical normalized float32 vectors
+        can leave ~1e-7 dot-product rounding residue (1.0 - dot < 1e-6).
+        """
         normalized = self._check(embeddings, correct)
         rewards = torch.zeros(correct.shape, dtype=torch.float32)
         for probe in range(correct.shape[1]):

@@ -1,4 +1,9 @@
-"""Ordered experiment phases with persistent clocks and no implicit budget extension."""
+"""Ordered experiment phases with persistent clocks and no implicit budget extension.
+
+Subprocess provenance: https://docs.python.org/3.12/library/subprocess.html .
+Package versions: https://docs.python.org/3.12/library/importlib.metadata.html .
+CUDA queries: https://docs.pytorch.org/docs/stable/cuda.html .
+"""
 
 from __future__ import annotations
 

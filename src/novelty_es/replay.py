@@ -47,10 +47,13 @@ class Comparison:
             self.digests[key].update(tensor.numpy().tobytes())
         self.tensors += 1
         self.elements += replayed.numel()
-        unequal = replayed != saved
+        unequal = replayed.view(torch.int32) != saved.view(torch.int32)
         if count := int(unequal.sum()):
             self.differing += count
-            self.max_abs = max(self.max_abs, float((replayed - saved).abs().max()))
+            diff_abs = (replayed - saved).abs()
+            max_elem = float(diff_abs.max())
+            if torch.isnan(diff_abs).any() or max_elem > self.max_abs:
+                self.max_abs = max_elem
             self.max_ulp = max(self.max_ulp, int((ordered_bits(replayed) - ordered_bits(saved)).abs().max()))
 
     def result(self) -> dict:

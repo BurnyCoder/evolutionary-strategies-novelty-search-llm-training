@@ -55,8 +55,11 @@ def _evaluate(node: ast.AST) -> tuple[Fraction, str]:
 
 
 def grade(response: str, numbers: list[int], target: int) -> Grade:
-    """Grade one answer; permit one answer tag or a bare expression, never code.
+    """Grade one answer; permit one complete answer block or a bare expression, never code.
 
+    Historical regex behavior: accepts surrounding prose and any extra unmatched <answer> or
+    </answer> delimiter outside a single complete <answer>...</answer> pair (preserved verbatim
+    for reproducibility; see scientific_audit.py for the balanced-tag audit grader).
     Commutative child order is canonicalized, but associativity/distributivity are
     not collapsed: structure diversity measures syntax, not semantic equivalence.
     """

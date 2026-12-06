@@ -46,6 +46,7 @@ def novelty_intervention(generations: list[dict], coefficient: float) -> dict:
         "generations_observed": len(generations),
         "candidates_observed": 0,
         "candidates_positive_novelty": 0,
+        "candidates_tiny_positive_novelty": 0,
         "generations_positive_novelty": 0,
         "generations_weight_changed": 0,
         "candidates_weight_changed": 0,
@@ -58,8 +59,10 @@ def novelty_intervention(generations: list[dict], coefficient: float) -> dict:
             raise ValueError("Aligned nonempty candidate quality and novelty vectors required")
         difference = candidate_weights(quality, novelty, coefficient) - candidate_weights(quality, novelty, 0.0)
         positive, changed = int((novelty > 0).sum()), int((difference != 0).sum())
+        tiny_positive = int(((novelty > 0) & (novelty < 1e-5)).sum())
         result["candidates_observed"] += len(quality)
         result["candidates_positive_novelty"] += positive
+        result["candidates_tiny_positive_novelty"] += tiny_positive
         result["generations_positive_novelty"] += bool(positive)
         result["generations_weight_changed"] += bool(changed)
         result["candidates_weight_changed"] += changed
@@ -88,9 +91,9 @@ def _coefficients(row: dict, coefficient: float) -> tuple[np.ndarray, np.ndarray
 
 
 def _cosine(a: np.ndarray, b: np.ndarray) -> float | None:
-    """Cosine similarity, undefined (None) when either vector is zero."""
+    """Cosine similarity clamped to [-1, 1], undefined (None) when either vector is zero."""
     norm = np.linalg.norm(a) * np.linalg.norm(b)
-    return float(a @ b / norm) if norm else None
+    return max(-1.0, min(1.0, float(a @ b / norm))) if norm else None
 
 
 def treatment_strength(generations: list[dict], coefficient: float) -> dict:
@@ -197,15 +200,32 @@ def subtraction_solvable(numbers: list[int], target: int) -> bool:
 
 
 
+def subtraction_template_status(summary: dict) -> str:
+    """Classify whether subtraction-only answers form a majority in both, neither, or one trained arm.
+
+    Returns 'both_majority' when > 50% of both trained arms' correct primary-split answers are
+    subtraction-only, 'both_minority' when < 50% of both trained arms' correct answers are
+    subtraction-only, 'missing' when either arm lacks template counts or has zero correct answers,
+    and 'mixed' otherwise.
+    """
+    split = summary.get("primary_split", "test")
+    arms = [summary["methods"].get(name, {}).get("templates", {}).get(split) for name in ("main", "reward_only")]
+    if not all(arms) or any(t["correct"] == 0 for t in arms):
+        return "missing"
+    if all(2 * t["correct_subtraction_only"] > t["correct"] for t in arms):
+        return "both_majority"
+    if all(2 * t["correct_subtraction_only"] < t["correct"] for t in arms):
+        return "both_minority"
+    return "mixed"
+
+
 def subtraction_template_dominates(summary: dict) -> bool:
     """True when most correct primary-split answers of both trained arms are subtraction-only.
 
     Post hoc (2026-12-05 audit). It keeps generated prose study-specific: the template is
-    absent at the pilot's generation 19 but dominates the generation-100 continuation.
+    rare at the pilot's generation 19 but dominates the generation-100 continuation.
     """
-    split = summary.get("primary_split", "test")
-    arms = [summary["methods"].get(name, {}).get("templates", {}).get(split) for name in ("main", "reward_only")]
-    return all(t and t["correct"] and 2 * t["correct_subtraction_only"] > t["correct"] for t in arms)
+    return subtraction_template_status(summary) == "both_majority"
 
 def template_composition(rows: list[dict]) -> dict:
     """Describe how greedy answers earn reward: subtraction-only templates and legality credit.

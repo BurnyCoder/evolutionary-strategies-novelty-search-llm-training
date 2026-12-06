@@ -17,7 +17,7 @@ from pathlib import Path
 import torch
 
 from .continuation import equal_state, file_hash, training_config
-from .runtime import atomic_json, check_budget, load_checkpoint
+from .runtime import atomic_json, atomic_replace, check_budget, load_checkpoint
 
 
 def recovery_files(source: Path) -> dict:
@@ -39,7 +39,7 @@ def _write_preserved_state(path: Path, state: dict) -> None:
         torch.save(state, stream)
         stream.flush()
         os.fsync(stream.fileno())
-    os.replace(temporary, path)
+    atomic_replace(temporary, path)
 
 
 def initialize_recovery(config: dict, directory: Path, revision: str, now: float | None = None) -> dict:

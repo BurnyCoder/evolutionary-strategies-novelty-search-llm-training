@@ -1,4 +1,8 @@
-"""Resumable population evaluation and bounded full-weight ES training phases."""
+"""Resumable population evaluation and bounded full-weight ES training phases.
+
+Timing: https://docs.python.org/3.12/library/time.html#time.perf_counter .
+PyTorch tensors and CUDA memory: https://docs.pytorch.org/docs/stable/cuda.html .
+"""
 
 from __future__ import annotations
 

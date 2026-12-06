@@ -83,6 +83,17 @@ def test_highlights_and_comparisons_quote_the_recorded_estimates():
     assert "higher" in primary_row[5]  # The recorded main-minus-original interval excludes zero.
 
 
+def test_highlights_does_not_swap_main_and_control_truncation_counts():
+    """Distinct main vs reward_only truncation counts must render under their own arm labels."""
+    pilot, continuation = _summaries()
+    config = json.loads(Path("configs/pilot.json").read_text(encoding="utf-8"))
+    split = continuation["primary_split"]
+    continuation["methods"]["main"][split]["truncated"] = 7
+    continuation["methods"]["reward_only"][split]["truncated"] = 19
+    text = highlights(pilot, continuation, config)
+    assert "on 7 (main) and 19 (control)" in text
+
+
 def test_examples_use_fixed_order_witnesses_and_exact_values():
     """The first fixed problems appear with their private witness, never chosen by outcome."""
     pilot, continuation = _summaries()
