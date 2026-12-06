@@ -96,13 +96,13 @@ def highlights(pilot: dict, continuation: dict, config: dict) -> str:
         f"**Negative: the registered hypothesis was not supported.** On {n} fresh problems at generation {_generation(c)}, "
         f"novelty ES (main) scored {_accuracy(c, 'main')} and reward-only ES {_accuracy(c, 'reward_only')}; "
         f"main − control {_pp(c['primary'])}. The generation-{_generation(p)} pilot gave {_accuracy(p, 'main')} and "
-        f"{_accuracy(p, 'reward_only')} ({_pp(p['primary'])}). There is one seed pair per study, and the intervals "
-        "resample problems, not training seeds.",
+        f"{_accuracy(p, 'reward_only')} ({_pp(p['primary'])}). Both studies follow one seed pair, since the continuation extends the pilot's arms, "
+        "and the intervals resample problems, not training seeds.",
         f"**Positive, with a caveat: both ES arms beat the original model.** Fresh greedy accuracy rose from "
         f"{_accuracy(c, 'original')} to {_accuracy(c, 'main')} (main) and {_accuracy(c, 'reward_only')} (control); main − original "
         f"{_pp(c['baseline_comparisons'].get('main'))}. Part of the gain is format and brevity: the original model hit the "
         f"{config['max_new_tokens']}-token cap on {original['truncated']} of {original['n']} fresh responses, the trained arms "
-        f"on {main['truncated']} and {control['truncated']}.",
+        f"on {main['truncated']} (main) and {control['truncated']} (control).",
         f"**Negative: training converged on one answer pattern.** At generation {_generation(c)}, "
         f"{fm['correct_subtraction_only']} of {fm['correct']} correct main answers and {fr['correct_subtraction_only']} of "
         f"{fr['correct']} correct control answers use only subtraction. At generation {_generation(p)} the counts were "
@@ -134,7 +134,8 @@ def highlights(pilot: dict, continuation: dict, config: dict) -> str:
                  + markdown_table(comparison_table(summary)) + "\n")
     text += (
         "\nPaired entries are problem-bootstrap 95% intervals conditional on one training seed. Entries marked "
-        "\"no interval\" are descriptive. Hard accuracy and pass@k for the original model are reused from the pilot. "
+        "\"no interval\" are descriptive. In the continuation, the original model's hard, probe and sampled results are "
+        "reused from the pilot. "
         "No ablation, random-control or seed-sensitivity run has been executed; see the run matrix.\n"
     )
     return text
@@ -242,7 +243,6 @@ def run_matrix(pilot: dict, continuation: dict, config: dict) -> list[list[str]]
     settings = (f"N={config['population']}, σ={config['sigma']}, α={config['alpha']}, "
                 f"{config['rotating_count']} rotating + {config['probe_count']} probe prompts")
     novelty = f"{settings}, γ={config['novelty_weight']}, memory {config['memory_size']} per probe"
-    ps, cs = _split(pilot), _split(continuation)
     spec = continuation["continuation"]
     steps = f"{spec['parent_generation']} → {spec['target_generation']}"
 
@@ -268,20 +268,21 @@ def run_matrix(pilot: dict, continuation: dict, config: dict) -> list[list[str]]
          status(continuation, "main")],
         [f"{NAMES['reward_only']}, seed {seed}", "continuation", f"pilot control at generation {spec['parent_generation']}",
          "z-scored task reward", steps, settings, evaluation(continuation), status(continuation, "reward_only") + recovered],
-        ["Placebo novelty", "planned", "—", "z-scored task reward + γ × shuffled novelty values", "—", "—", ps, planned],
-        ["Material novelty dose", "planned", "—", "larger registered γ or a per-probe bonus", "—", "—", cs, planned],
-        ["More seed pairs", "planned", "—", "main and control with new seeds", "—", "—", cs, planned],
-        ["No-legality-credit ablation", "planned", "—", "task reward without the legality credit", "—", "—", cs, planned],
-        ["Stronger untrained baselines", "planned", "—", "longer token budget or a reasoning prompt; no updates", "—", "—",
-         cs, planned],
-        ["Byte-level TinyStories scratch study", "planned", "—", "separate study, frozen before it runs", "—", "—", "—", planned],
+        *([name, "planned", "—", rule, "—", "—", "to be registered", planned] for name, rule in (
+            ("Placebo novelty", "z-scored task reward + γ × shuffled novelty values"),
+            ("Material novelty dose", "larger registered γ or a per-probe bonus"),
+            ("More seed pairs", "main and control with new seeds"),
+            ("No-legality-credit ablation", "task reward without the legality credit"),
+            ("Stronger untrained baselines", "longer token budget or a reasoning prompt; no updates"),
+            ("Byte-level TinyStories scratch study", "separate study, frozen before it runs"),
+        )),
     ]
 
 
 def _bars(axis, pilot: dict, continuation: dict, fontsize: float) -> None:
     """Grouped primary-split accuracy with 95% intervals, both studies on one zero-based axis."""
-    studies = [(pilot, f"Pilot\ngeneration {_generation(pilot)}, {_split(pilot)} set"),
-               (continuation, f"Continuation\ngeneration {_generation(continuation)}, {_split(continuation)} set")]
+    studies = [(pilot, f"Pilot, gen {_generation(pilot)}\n{_split(pilot)} set"),
+               (continuation, f"Continuation, gen {_generation(continuation)}\n{_split(continuation)} set")]
     width, upper = 0.26, 0.0
     for offset, name in zip((-width, 0.0, width), ORDER, strict=True):
         for position, (summary, _) in enumerate(studies):
@@ -317,13 +318,21 @@ def _takeaways(pilot: dict, continuation: dict) -> list[str]:
 
 
 def _text(axis, title: str, lines: list[str], *, width: int, fontsize: float, top: float = 1.0) -> float:
-    """Write a titled bullet list into an empty axis and return the next free vertical position."""
-    axis.text(0, top, title, fontsize=fontsize * 1.25, weight="bold", va="top", transform=axis.transAxes)
-    y = top - 0.07 * fontsize / 16
+    """Write a titled bullet list downwards from `top`; return the axes height just below it.
+
+    Each block is placed under the measured extent of the previous one (Artist.get_window_extent:
+    https://matplotlib.org/stable/api/_as_gen/matplotlib.artist.Artist.get_window_extent.html ), so wrapped
+    lines never overlap, however many there are.
+    """
+    renderer, inverse = axis.figure.canvas.get_renderer(), axis.transAxes.inverted()
+
+    def below(artist) -> float:
+        return artist.get_window_extent(renderer).transformed(inverse).y0
+
+    y = below(axis.text(0, top, title, fontsize=fontsize * 1.25, weight="bold", va="top", transform=axis.transAxes)) - 0.015
     for line in lines:
         wrapped = textwrap.fill(line, width=width, initial_indent="• ", subsequent_indent="  ")
-        axis.text(0, y, wrapped, fontsize=fontsize, va="top", transform=axis.transAxes, linespacing=1.3)
-        y -= (wrapped.count("\n") + 1) * 0.034 * fontsize / 16 + 0.02
+        y = below(axis.text(0, y, wrapped, fontsize=fontsize, va="top", transform=axis.transAxes, linespacing=1.3)) - 0.012
     return y - 0.03
 
 
@@ -333,7 +342,7 @@ def plot_x_post(pilot: dict, continuation: dict, output: Path) -> None:
     fig.text(0.04, 0.95, "Does rewarding correct-but-different answers help\nevolution strategies fine-tune a language model?",
              fontsize=30, weight="bold", va="top")
     fig.text(0.04, 0.79, f"Full-weight ES on {continuation['model_id']} · synthetic Countdown arithmetic · "
-             "one seed pair per study", fontsize=16, color="#4b5563")
+             "one seed pair, continued from the pilot", fontsize=16, color="#4b5563")
     _bars(fig.add_axes((0.06, 0.12, 0.45, 0.6)), pilot, continuation, 15)
     _text(fig.add_axes((0.56, 0.12, 0.41, 0.6), frame_on=False, xticks=[], yticks=[]), "Findings",
           _takeaways(pilot, continuation), width=46, fontsize=17)
@@ -346,32 +355,31 @@ def plot_x_post(pilot: dict, continuation: dict, output: Path) -> None:
 def plot_poster(pilot: dict, continuation: dict, config: dict, architecture: Path, output: Path) -> None:
     """A landscape conference-poster summary: question, method, results, diagnostics and limitations."""
     fig = plt.figure(figsize=(24, 16))
-    grid = fig.add_gridspec(3, 4, height_ratios=(0.75, 4, 4), hspace=0.32, wspace=0.22,
-                            left=0.03, right=0.98, top=0.97, bottom=0.05)
+    grid = fig.add_gridspec(3, 4, height_ratios=(0.5, 4, 4), width_ratios=(1.1, 1, 1, 1.05), hspace=0.25, wspace=0.3,
+                            left=0.03, right=0.98, top=0.97, bottom=0.06)
     band = fig.add_subplot(grid[0, :], frame_on=False, xticks=[], yticks=[])
     band.text(0, 0.95, "Correct-Response Novelty in Full-Weight LLM Evolution Strategies", fontsize=36, weight="bold", va="top")
-    band.text(0, 0.25, f'Libor "Burny" Burian · Hypercurious Lab · {report_date().date().isoformat()} · '
+    band.text(0, 0.05, f'Libor "Burny" Burian · Hypercurious Lab · {report_date().date().isoformat()} · '
               f"{REPOSITORY.removeprefix('https://')}", fontsize=19, color="#4b5563")
     intro = fig.add_subplot(grid[1:, 0], frame_on=False, xticks=[], yticks=[])
     y = _text(intro, "Question", [
         "Does adding a bonus for correct answers that differ from earlier correct answers help evolution strategies (ES) "
-        "fine-tune every weight of a language model?"], width=40, fontsize=17)
+        "fine-tune every weight of a language model?"], width=46, fontsize=16)
     y = _text(intro, "Method", [
         f"Each generation samples {config['population']} Gaussian perturbations of all weights (σ = {config['sigma']}).",
         "An exact arithmetic grader scores each candidate on shared prompts; rewards are z-scored across the population.",
         f"Main arm: add γ = {config['novelty_weight']} × nearest-neighbour novelty of correct probe answers "
         "(frozen MiniLM embeddings). Control: task reward only.",
         f"Update: θ ← θ + (α/N) Σ W_i ε_i with α = {config['alpha']}.",
-    ], width=40, fontsize=17, top=y)
+    ], width=46, fontsize=16, top=y)
     _text(intro, "Evaluation", [
         f"Primary endpoint: greedy accuracy of the final checkpoint on held-out problems ({_split(pilot)} set for the pilot, "
         f"a {_split(continuation)} set for the continuation).",
         "Paired problem-bootstrap 95% intervals, conditional on one training seed.",
         "Baseline: the original pretrained model. Matched control: reward-only ES with the same seeds and prompts.",
-    ], width=40, fontsize=17, top=y)
+    ], width=46, fontsize=16, top=y)
     method = fig.add_subplot(grid[1, 1:3], frame_on=False, xticks=[], yticks=[])
-    method.imshow(plt.imread(architecture))
-    method.set_title("One ES generation, repeated until the frozen budget", fontsize=20, weight="bold")
+    method.imshow(plt.imread(architecture))  # The diagram carries its own title.
     _bars(fig.add_subplot(grid[2, 1]), pilot, continuation, 15)
     shares = 100 * np.array([share or 0.0 for share in _dose(continuation)["share_by_generation"]])
     dose = fig.add_subplot(grid[2, 2])
@@ -388,13 +396,13 @@ def plot_poster(pilot: dict, continuation: dict, config: dict, architecture: Pat
     for summary, study in ((pilot, f"gen {_generation(pilot)}"), (continuation, f"gen {_generation(continuation)}")):
         for name in ("reward_only", "main"):
             counts = _forms(summary, name)
-            labels.append(f"{NAMES[name].split(' (')[0]}, {study}")
+            labels.append(f"{SHORT[name]}, {study}")
             only.append(counts["correct_subtraction_only"])
             other.append(counts["correct"] - counts["correct_subtraction_only"])
     forms.barh(labels, only, color="#9a3b3b", label="subtraction only")
     forms.barh(labels, other, left=only, color="#8fa9c2", label="other forms")
     forms.set_xlabel("Correct greedy answers on the primary split", fontsize=14)
-    forms.set_title("Correct answers collapse to one template", fontsize=17, weight="bold")
+    forms.set_title("Correct answers by form", fontsize=17, weight="bold")
     forms.tick_params(labelsize=13)
     forms.legend(fontsize=13, frameon=False, loc="lower right")
     end = fig.add_subplot(grid[2, 3], frame_on=False, xticks=[], yticks=[])
@@ -453,7 +461,7 @@ def animate_training(run_dir: Path, title: str, output: Path, fps: int = 8) -> b
             lines[arm][0].set_data(x[: g + 1], [row["quality"] for row in values[: g + 1]])
             lines[arm][1].set_data(x[: g + 1], [row["accuracy"] for row in values[: g + 1]])
             dots[arm].set_offsets(np.column_stack((values[g]["candidate_quality"], values[g]["candidate_weights"])))
-        axes[2].set_title(f"Generation {x[g]}: each candidate's reward and weight")
+        axes[2].set_title(f"Generation {x[g]}: one point per candidate")
 
     output.parent.mkdir(parents=True, exist_ok=True)
     FuncAnimation(fig, draw, frames=generations + HOLD_FRAMES).save(output, writer=PillowWriter(fps=fps), dpi=80)
