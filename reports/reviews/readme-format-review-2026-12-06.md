@@ -46,6 +46,10 @@ No link was removed. No GIF or video existed in the repository or its history, a
 - The novelty description said "remembered correct answers". It now matches the implementation and ExTra: correct answers held in memory or given by sibling candidates.
 - The comparison caption said the original model's hard accuracy and pass@k are "reused from the pilot". It now names the continuation and adds probe results, matching the [restoration notes](../../docs/continuation.md).
 
+## Found after this review
+
+- The pull-request review ([PR #33](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/pull/33)) found that `report-all` raised `KeyError` when a study had a summary but no held-out results, for example an unfinished continuation control. `write_overview` now writes an explicit "Overview not generated" note into the three blocks, skips the summary figures and returns. A test with an unfinished control covers this.
+
 ## Checks
 
 - `tests/test_overview.py` passes; the full suite is recorded in [progress](../progress.md). The tests check four things:
