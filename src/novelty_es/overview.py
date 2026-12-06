@@ -88,7 +88,7 @@ def highlights(pilot: dict, continuation: dict, config: dict) -> str:
     """Labelled positive and negative findings followed by one better/worse table per study."""
     c, p = continuation, pilot
     cs, n = _split(c), c["methods"]["main"][_split(c)]["n"]
-    original, main, control = (c["methods"][name][cs] for name in ORDER)
+    original, control, main = (c["methods"][name][cs] for name in ORDER)
     fm, fr = _forms(c, "main"), _forms(c, "reward_only")
     pm, pr = _forms(p, "main"), _forms(p, "reward_only")
     dose = _dose(c)
@@ -382,9 +382,10 @@ def plot_poster(pilot: dict, continuation: dict, config: dict, architecture: Pat
     method.imshow(plt.imread(architecture))  # The diagram carries its own title.
     _bars(fig.add_subplot(grid[2, 1]), pilot, continuation, 15)
     shares = 100 * np.array([share or 0.0 for share in _dose(continuation)["share_by_generation"]])
+    mean_share = 100 * (_dose(continuation)["mean_share"] or 0.0)
     dose = fig.add_subplot(grid[2, 2])
     dose.bar(range(1, len(shares) + 1), shares, color=COLORS["main"])
-    dose.axhline(shares.mean(), color="#444f9a", linestyle="--", label=f"mean {shares.mean():.2f}%")
+    dose.axhline(mean_share, color="#444f9a", linestyle="--", label=f"mean {mean_share:.2f}%")
     dose.set(ylim=(0, 1.15 * max(shares.max(), 0.01)), xlim=(0.5, len(shares) + 0.5))
     dose.set_xlabel("Generation", fontsize=15)
     dose.set_ylabel("Novelty share of applied update (%)", fontsize=15)

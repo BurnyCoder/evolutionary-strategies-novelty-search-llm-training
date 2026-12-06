@@ -4,7 +4,7 @@
 
 2026-11-07. This is a software/protocol audit, not an LLM experiment result.
 
-The source-backed preregistration and exact dataset manifest were published in commit `81fcbb9` before model execution. Unit and end-to-end tests use symbolic arithmetic, direct vector calculations and a deliberately tiny deterministic stand-in; those test outputs are not capability evidence and are not included in pilot result tables.
+The source-backed [preregistration](preregistration.md) and exact [dataset manifest](../data/manifest.json) were published in commit [`81fcbb9`](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/commit/81fcbb9573142635812febea39793d09ed90bdd3) before model execution. Unit and end-to-end tests (`tests/`) use symbolic arithmetic, direct vector calculations and a deliberately tiny deterministic stand-in; those test outputs are not capability evidence and are not included in pilot result tables.
 
 The bounded code review checked the following failure paths:
 

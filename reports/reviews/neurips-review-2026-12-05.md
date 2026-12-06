@@ -73,7 +73,7 @@ From the logged training responses it rebuilds candidate quality, population z-s
 
 The largest nonzero coefficient error, 1.05e-15, is at the scale of float64 rounding: the independent script sums the population in a different order, so a quality exactly at the population mean can leave a residue instead of zero. It is not a disagreement about the rule.
 
-Evaluation-only prompts outside training (pilot: 64 calibration_validation prompts) score the unperturbed master; no update uses their rewards. Calibration validation runs after the synthetic calibration update has been saved ([`training.py`](../../src/novelty_es/training.py), `calibrate`).
+Evaluation-only prompts outside training (pilot: 64 calibration_validation prompts) score the unperturbed calibration or base master; no training update uses their rewards. Calibration validation runs on the calibration master after the synthetic timing update has been saved, and that master is discarded before training ([`training.py`](../../src/novelty_es/training.py), `calibrate`).
 
 Problem multisets shared between splits: 0 across 10 split pairs; duplicates within splits: 0.
 
@@ -161,9 +161,9 @@ No verifier exploit was found: the independent grader agrees with every stored r
 ## Changes made in this revision
 
 - Added the dose, divergence and answer-form analyses to every report, paper, model card and the site.
-- Qualified claims that the comparison isolates or determines a novelty benefit; corrected the common-bonus rationale.
+- Qualified claims that the comparison isolates or determines a novelty benefit; discussed the common-bonus decomposition (note: the 2026-12-06 independent audit corrected the initial 1/N independence wording because sibling comparisons couple candidates).
 - Added the GPU optimizer replay, the independent recomputation and the upstream reward comparison as dated evidence.
-- Added missing source deviations (Countdown reward and prompt, deviation estimator, novelty range and gate) to [source conformance](../../docs/source-conformance.md).
+- Added missing source deviations (Countdown reward and prompt, z-score precision, novelty range and gate) to [source conformance](../../docs/source-conformance.md) (note: the 2026-12-06 independent audit confirmed `archive/es_fine-tuning_countdown.py` L329–330 uses NumPy ddof=0, not `torch.std`).
 - Fixed paper metadata: distinct titles, affiliation, architecture diagram, four fixed examples per arm, AI statement.
 
 ## Open items
@@ -177,5 +177,6 @@ No verifier exploit was found: the independent grader agrees with every stored r
 - Compared every bootstrap implementation in the repository on the raw records (Statistics).
 - The dynamics figure's two panels now share one generation axis.
 - The papers' replay sentence now names the intermediate checkpoints that also matched.
+- Independent CPU-only fact-check (2026-12-06): corrected the sibling-coupled common-bonus math, corrected the upstream `archive/es_fine-tuning_countdown.py` NumPy `ddof=0` reading, and documented full findings in [independent-audit-2026-12-06.md](independent-audit-2026-12-06.md).
 
 Records: [optimizer replay](optimizer-replay-2026-12-05.json) · [independent checks](independent-checks-2026-12-05.json) · [reward comparison](countdown-reward-differences-2026-12-05.json) · [bootstrap agreement](bootstrap-agreement-2026-12-06.json).

@@ -777,6 +777,7 @@
             "generations_observed": 0,
             "candidates_observed": 0,
             "candidates_positive_novelty": 0,
+            "candidates_tiny_positive_novelty": 0,
             "generations_positive_novelty": 0,
             "generations_weight_changed": 0,
             "candidates_weight_changed": 0,
@@ -804,6 +805,7 @@
             "generations_observed": 0,
             "candidates_observed": 0,
             "candidates_positive_novelty": 0,
+            "candidates_tiny_positive_novelty": 0,
             "generations_positive_novelty": 0,
             "generations_weight_changed": 0,
             "candidates_weight_changed": 0,
@@ -940,6 +942,7 @@
             "generations_observed": 100,
             "candidates_observed": 3000,
             "candidates_positive_novelty": 225,
+            "candidates_tiny_positive_novelty": 53,
             "generations_positive_novelty": 82,
             "generations_weight_changed": 79,
             "candidates_weight_changed": 182,
@@ -1068,6 +1071,7 @@
             "generations_observed": 81,
             "candidates_observed": 2430,
             "candidates_positive_novelty": 210,
+            "candidates_tiny_positive_novelty": 52,
             "generations_positive_novelty": 72,
             "generations_weight_changed": 70,
             "candidates_weight_changed": 168,
@@ -1286,6 +1290,7 @@
             "generations_observed": 100,
             "candidates_observed": 3000,
             "candidates_positive_novelty": 306,
+            "candidates_tiny_positive_novelty": 58,
             "generations_positive_novelty": 85,
             "generations_weight_changed": 0,
             "candidates_weight_changed": 0,
@@ -1414,6 +1419,7 @@
             "generations_observed": 81,
             "candidates_observed": 2430,
             "candidates_positive_novelty": 293,
+            "candidates_tiny_positive_novelty": 58,
             "generations_positive_novelty": 76,
             "generations_weight_changed": 0,
             "candidates_weight_changed": 0,
@@ -3844,52 +3850,6 @@
       "last_recorded_event": "2026-11-07T19:02:22.260+00:00",
       "reason": "User requested continuation after an OS restart; original allowance expired during the outage.",
       "source_status": "interrupted; original allowance expired; paired endpoint incomplete",
-      "preserved_exactly": {
-        "main/checkpoint.pt": {
-          "generation": true,
-          "generations": true,
-          "condition": true,
-          "dataset_manifest": true,
-          "code_revision": true,
-          "data_cursor": true,
-          "generated_tokens": true,
-          "responses": true,
-          "metrics": true,
-          "master": true,
-          "memory": true,
-          "rng_state": true,
-          "continuation_parent": true
-        },
-        "main/pending.pt": {
-          "generation": true,
-          "candidates": true,
-          "condition": true,
-          "seconds": true,
-          "rng_state": true
-        },
-        "reward_only/checkpoint.pt": {
-          "generation": true,
-          "generations": true,
-          "condition": true,
-          "dataset_manifest": true,
-          "code_revision": true,
-          "data_cursor": true,
-          "generated_tokens": true,
-          "responses": true,
-          "metrics": true,
-          "master": true,
-          "memory": true,
-          "rng_state": true,
-          "continuation_parent": true
-        },
-        "reward_only/pending.pt": {
-          "generation": true,
-          "candidates": true,
-          "condition": true,
-          "seconds": true,
-          "rng_state": true
-        }
-      },
       "source_phases": {
         "main": {
           "started_at": 1794055856.8799658,
@@ -4017,7 +3977,7 @@
       "generations": 100,
       "first_differing_generation": 2,
       "cosine_by_generation": [
-        1.0000000000000002,
+        1.0,
         0.9999999318095829,
         0.976184975586223,
         0.9797298541369323,
@@ -4311,11 +4271,16 @@
       "date": "2026-11-26",
       "review": "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/scientific-audit-2026-11-26.md",
       "experiment_sha256": "1ce85f03fadea587fcf2dfbe615f0de924df2bcbea8b708d1a422373c427b389",
+      "study_stage": "added generations 20\u2013100",
       "malformed_training": {
         "main": 39,
         "reward_only": 37
       },
       "changed_probe_gates": 1,
+      "changed_probe_gates_by_arm": {
+        "main": 0,
+        "reward_only": 1
+      },
       "populations": 41,
       "strict_primary": {
         "n": 2048,
@@ -4334,6 +4299,12 @@
         "reward_only": 0
       }
     }
+  },
+  "narrative": {
+    "dynamics": "Post-hoc dose check: the novelty term supplied on average 0.28% (maximum 1.32%) of the norm of each applied main-arm coefficient vector, and the largest per-candidate bonus was 0.0625 in z-score units. A share of 27% of the novelty term's norm was common to all candidates; unlike a history-only bonus (where that common mean carries 1/N of the expected update), within-generation sibling comparisons couple candidates so its expectation does not reduce to 1/N, while the uncentered mean still adds perturbation variance. Both arms use the same perturbation seeds, so coefficient cosines approximate update-direction cosines. The arms' coefficients first differ at generation 2; their cosine is 0.32 at generation 100 and 0.61 for the cumulative displacement. The direct novelty norm \u2016\u03b3N\u2016 is 0.5% of the main-minus-control coefficient difference norm \u2016W_main \u2212 W_control\u2016; the remaining discrepancy reflects diverging task z-scores once the trajectories separated. Almost all of the coefficient difference therefore comes from the arms' diverging task scores. One seed pair cannot tell whether that divergence reflects a systematic novelty effect or seed-specific trajectory variability.",
+    "templates": "Post-hoc answer-form check on the fresh set: 144 of 151 correct main answers and 150 of 158 correct control answers use only subtraction, as do 1389 of 1810 and 1550 of 1805 legal but wrong answers. Exhaustive search finds a subtraction-only solution for 759 of 2048 problems. Accuracy on those problems is 19.50% for main and 20.69% for control; on the rest it is 0.23% and 0.08%. On problems without a subtraction-only solution, the change from each arm's generation-19 checkpoint was main -1.40 pp [-2.17, -0.70]; reward_only -1.86 pp [-2.64, -1.16] (exploratory paired intervals). The original model reached the token cap on 531 of 2048 responses; the trained arms on 0 and 0.",
+    "replay": "Optimizer replay (2026-12-05): re-applying every recorded coefficient vector with its recorded perturbation seeds to the pinned base weights reproduced 4 of 4 saved final FP32 masters of the two studies, and 2 of 2 intermediate checkpoints, bit for bit; all 6 negative controls (one-ULP change to one initial element, swapped arm coefficients, wrong perturbation seed) failed to match. Generation-zero equality with the pinned weights is therefore inferred from the end states, not observed in a saved snapshot. The replay checks weights only; the historical embedding and archive trajectory remains unavailable.",
+    "review": "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/neurips-review-2026-12-05.md"
   },
   "evaluation_progress": {
     "original": {
@@ -26838,11 +26809,5 @@
         "candidate_seconds_total": 126.83769590000338
       }
     ]
-  },
-  "narrative": {
-    "dynamics": "Post-hoc dose check: the novelty term supplied on average 0.28% (maximum 1.32%) of the norm of each applied main-arm coefficient vector, and the largest per-candidate bonus was 0.0625 in z-score units. A share of 27% of the novelty term's norm was common to all candidates; in ES that shared part carries only 1/N of the novelty term's expected update and otherwise adds variance. Both arms use the same perturbation seeds, so coefficient cosines approximate update-direction cosines. The arms' coefficients first differ at generation 2; their cosine is 0.32 at generation 100 and 0.61 for the cumulative displacement. The direct novelty term is 0.5% of the main-minus-control coefficient difference; the rest comes from different task scores once the trajectories separated. Almost all of the coefficient difference therefore comes from the arms' diverging task scores. One seed pair cannot tell whether that divergence reflects a systematic novelty effect or seed-specific trajectory variability.",
-    "templates": "Post-hoc answer-form check on the fresh set: 144 of 151 correct main answers and 150 of 158 correct control answers use only subtraction, as do 1389 of 1810 and 1550 of 1805 legal but wrong answers. Exhaustive search finds a subtraction-only solution for 759 of 2048 problems. Accuracy on those problems is 19.50% for main and 20.69% for control; on the rest it is 0.23% and 0.08%. On problems without a subtraction-only solution, the change from each arm's generation-19 checkpoint was main -1.40 pp [-2.17, -0.70]; reward_only -1.86 pp [-2.64, -1.16] (exploratory paired intervals). The original model reached the token cap on 531 of 2048 responses; the trained arms on 0 and 0.",
-    "replay": "Optimizer replay (2026-12-05): re-applying every recorded coefficient vector with its recorded perturbation seeds to the pinned base weights reproduced 4 of 4 saved final FP32 masters of the two studies, and 2 of 2 intermediate checkpoints, bit for bit; all 6 negative controls (one-ULP change to one initial element, swapped arm coefficients, wrong perturbation seed) failed to match. Generation-zero equality with the pinned weights is therefore inferred from the end states, not observed in a saved snapshot. The replay checks weights only; the historical embedding and archive trajectory remains unavailable.",
-    "review": "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/neurips-review-2026-12-05.md"
   }
 }

@@ -1,4 +1,8 @@
-"""Small user-facing phase wrapper; implementation lives in focused modules."""
+"""Small user-facing phase wrapper; implementation lives in focused modules.
+
+CLI parsing: https://docs.python.org/3.12/library/argparse.html .
+Pinned Hub downloads: https://huggingface.co/docs/huggingface_hub/guides/download .
+"""
 
 import argparse
 import json
@@ -67,6 +71,8 @@ def main() -> None:
 
         if Path("data/manifest.json").exists():
             load_data(Path("data"))
+            if Path("data/continuation/manifest.json").exists():
+                load_data(Path("data/continuation"))
             print("Registered dataset hashes verified; existing data preserved.")
         else:
             print(json.dumps(prepare_data(Path("data"), config["data_seed"]), indent=2))

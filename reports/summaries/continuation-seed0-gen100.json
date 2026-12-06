@@ -110,6 +110,7 @@
           "generations_observed": 0,
           "candidates_observed": 0,
           "candidates_positive_novelty": 0,
+          "candidates_tiny_positive_novelty": 0,
           "generations_positive_novelty": 0,
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
@@ -137,6 +138,7 @@
           "generations_observed": 0,
           "candidates_observed": 0,
           "candidates_positive_novelty": 0,
+          "candidates_tiny_positive_novelty": 0,
           "generations_positive_novelty": 0,
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
@@ -273,6 +275,7 @@
           "generations_observed": 100,
           "candidates_observed": 3000,
           "candidates_positive_novelty": 225,
+          "candidates_tiny_positive_novelty": 53,
           "generations_positive_novelty": 82,
           "generations_weight_changed": 79,
           "candidates_weight_changed": 182,
@@ -401,6 +404,7 @@
           "generations_observed": 81,
           "candidates_observed": 2430,
           "candidates_positive_novelty": 210,
+          "candidates_tiny_positive_novelty": 52,
           "generations_positive_novelty": 72,
           "generations_weight_changed": 70,
           "candidates_weight_changed": 168,
@@ -619,6 +623,7 @@
           "generations_observed": 100,
           "candidates_observed": 3000,
           "candidates_positive_novelty": 306,
+          "candidates_tiny_positive_novelty": 58,
           "generations_positive_novelty": 85,
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
@@ -747,6 +752,7 @@
           "generations_observed": 81,
           "candidates_observed": 2430,
           "candidates_positive_novelty": 293,
+          "candidates_tiny_positive_novelty": 58,
           "generations_positive_novelty": 76,
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
@@ -3177,52 +3183,6 @@
     "last_recorded_event": "2026-11-07T19:02:22.260+00:00",
     "reason": "User requested continuation after an OS restart; original allowance expired during the outage.",
     "source_status": "interrupted; original allowance expired; paired endpoint incomplete",
-    "preserved_exactly": {
-      "main/checkpoint.pt": {
-        "generation": true,
-        "generations": true,
-        "condition": true,
-        "dataset_manifest": true,
-        "code_revision": true,
-        "data_cursor": true,
-        "generated_tokens": true,
-        "responses": true,
-        "metrics": true,
-        "master": true,
-        "memory": true,
-        "rng_state": true,
-        "continuation_parent": true
-      },
-      "main/pending.pt": {
-        "generation": true,
-        "candidates": true,
-        "condition": true,
-        "seconds": true,
-        "rng_state": true
-      },
-      "reward_only/checkpoint.pt": {
-        "generation": true,
-        "generations": true,
-        "condition": true,
-        "dataset_manifest": true,
-        "code_revision": true,
-        "data_cursor": true,
-        "generated_tokens": true,
-        "responses": true,
-        "metrics": true,
-        "master": true,
-        "memory": true,
-        "rng_state": true,
-        "continuation_parent": true
-      },
-      "reward_only/pending.pt": {
-        "generation": true,
-        "candidates": true,
-        "condition": true,
-        "seconds": true,
-        "rng_state": true
-      }
-    },
     "source_phases": {
       "main": {
         "started_at": 1794055856.8799658,
@@ -3350,7 +3310,7 @@
     "generations": 100,
     "first_differing_generation": 2,
     "cosine_by_generation": [
-      1.0000000000000002,
+      1.0,
       0.9999999318095829,
       0.976184975586223,
       0.9797298541369323,
@@ -3644,11 +3604,16 @@
     "date": "2026-11-26",
     "review": "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/scientific-audit-2026-11-26.md",
     "experiment_sha256": "1ce85f03fadea587fcf2dfbe615f0de924df2bcbea8b708d1a422373c427b389",
+    "study_stage": "added generations 20\u2013100",
     "malformed_training": {
       "main": 39,
       "reward_only": 37
     },
     "changed_probe_gates": 1,
+    "changed_probe_gates_by_arm": {
+      "main": 0,
+      "reward_only": 1
+    },
     "populations": 41,
     "strict_primary": {
       "n": 2048,

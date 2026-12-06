@@ -27,8 +27,13 @@ def summary_for(evidence, directory, study):
         date=evidence["revision_date"],
         review=REVIEW_URL,
         experiment_sha256=data["input_hashes"]["experiment.json"],
+        study_stage="generations 1–19" if study == "pilot" else "added generations 20–100",
         malformed_training={arm: sum(x["condition"] == arm for x in training) for arm in ("main", "reward_only")},
         changed_probe_gates=sum(x["novelty_eligibility_changed"] for x in training),
+        changed_probe_gates_by_arm={
+            arm: sum(x["condition"] == arm and x["novelty_eligibility_changed"] for x in training)
+            for arm in ("main", "reward_only")
+        },
         populations=len(data["trace"]["affected_populations"]),
         strict_primary=data["comparisons"]["primary"],
         repetition_penalty=data["trace"]["decoding"]["repetition_penalty"],
@@ -57,11 +62,20 @@ def applicable_summary(directory, override=None):
 def audit_description(item):
     """Shared prose for the papers, site, overview, reports and Hub cards."""
     p = item["strict_primary"]
+    gates = item["changed_probe_gates"]
+    gate_word = "change" if gates == 1 else "changes"
+    stage = f" ({item['study_stage']})" if item.get("study_stage") else ""
+    by_arm = item.get("changed_probe_gates_by_arm")
+    gate_detail = (
+        f" ({by_arm['main']} in the novelty arm, {by_arm['reward_only']} in the control arm where γ = 0)"
+        if by_arm and gates > 0
+        else ""
+    )
     return (
         f"The historical scorer accepted one complete answer block even when an extra delimiter appeared. "
         f"Applying the balanced-tag reading to the saved training responses changes {item['malformed_training']['main']} "
-        f"novelty-arm and {item['malformed_training']['reward_only']} control-arm rewards in this training stage, "
-        f"including {item['changed_probe_gates']} changes to fixed-probe novelty eligibility. "
+        f"novelty-arm and {item['malformed_training']['reward_only']} control-arm rewards in this training stage{stage}, "
+        f"including {gates} {gate_word} to fixed-probe novelty eligibility{gate_detail}. "
         f"On the saved final outputs the balanced-tag difference is {100 * p['difference']:+.3f} percentage points "
         f"(paired 95% interval {100 * p['low']:+.3f} to {100 * p['high']:+.3f}). "
         f"The novelty checkpoint alone solved {p['main_only']} problems and the control alone solved {p['control_only']}. "

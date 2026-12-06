@@ -1,4 +1,7 @@
-"""Pure schedules make candidate/prompt allocation independent of run condition."""
+"""Pure schedules make candidate/prompt allocation independent of run condition.
+
+Deterministic shuffles: https://docs.python.org/3.12/library/random.html .
+"""
 
 import math
 import random

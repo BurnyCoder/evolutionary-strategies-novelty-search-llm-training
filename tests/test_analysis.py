@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from novelty_es.analysis import (
+    _cosine,
     arm_divergence,
     novelty_intervention,
     paired_bootstrap,
@@ -11,6 +12,7 @@ from novelty_es.analysis import (
     subtraction_only,
     subtraction_solvable,
     subtraction_template_dominates,
+    subtraction_template_status,
     template_composition,
     treatment_strength,
 )
@@ -147,3 +149,25 @@ def test_subtraction_template_dominance_requires_a_majority_in_both_arms():
     assert not subtraction_template_dominates(summary((10, 6), (10, 5)))  # exactly half is not a majority
     assert not subtraction_template_dominates(summary((0, 0), (10, 9)))
     assert not subtraction_template_dominates({"primary_split": "test", "methods": {}})
+
+
+def test_cosine_clamps_floating_point_overshoot_and_tiny_noise_is_counted():
+    vec = np.array([1.0 / np.sqrt(3.0), 1.0 / np.sqrt(3.0), 1.0 / np.sqrt(3.0)], dtype=np.float64)
+    assert -1.0 <= _cosine(vec, vec) <= 1.0
+    assert -1.0 <= _cosine(vec, -vec) <= 1.0
+    rows = [{"candidate_quality": [0.0, 1.0], "candidate_novelty": [1.12e-8, 0.05]}]
+    res = novelty_intervention(rows, 1.0)
+    assert res["candidates_positive_novelty"] == 2
+    assert res["candidates_tiny_positive_novelty"] == 1
+
+
+def test_subtraction_template_status_distinguishes_mixed_and_missing():
+    def summary(main, control):
+        def method(counts):
+            return {"templates": {"fresh": {"correct": counts[0], "correct_subtraction_only": counts[1]}}}
+        return {"primary_split": "fresh", "methods": {"main": method(main), "reward_only": method(control)}}
+    assert subtraction_template_status(summary((10, 8), (10, 9))) == "both_majority"
+    assert subtraction_template_status(summary((10, 2), (10, 1))) == "both_minority"
+    assert subtraction_template_status(summary((10, 8), (10, 5))) == "mixed"
+    assert subtraction_template_status(summary((0, 0), (10, 9))) == "missing"
+    assert subtraction_template_status({"primary_split": "test", "methods": {}}) == "missing"

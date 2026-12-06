@@ -78,3 +78,14 @@ def test_comparison_rejects_misaligned_masters():
         comparison.add("x", torch.zeros(3), torch.zeros(4))
     with pytest.raises(ValueError):
         comparison.add("x", torch.zeros(3), torch.zeros(3, dtype=torch.bfloat16))
+
+
+def test_comparison_detects_signed_zero_and_nan_bitwise():
+    comparison = Comparison()
+    comparison.add("z", torch.tensor([0.0], dtype=torch.float32), torch.tensor([-0.0], dtype=torch.float32))
+    res = comparison.result()
+    assert not res["identical"] and res["differing_elements"] == 1
+    nan_cmp = Comparison()
+    nan_cmp.add("n", torch.tensor([float("nan")], dtype=torch.float32), torch.tensor([0.0], dtype=torch.float32))
+    nan_res = nan_cmp.result()
+    assert not nan_res["identical"] and nan_res["differing_elements"] == 1

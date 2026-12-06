@@ -51,6 +51,9 @@ def _replace(temporary: Path, destination: Path) -> None:
             time.sleep(0.05)
 
 
+atomic_replace = _replace
+
+
 def atomic_json(path: Path, value: dict | list) -> None:
     """Flush data before replacing a same-directory file, preserving the old on failure."""
     path.parent.mkdir(parents=True, exist_ok=True)

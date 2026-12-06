@@ -199,13 +199,13 @@ def verify_evaluation(evaluation: dict, expected: dict, config: dict) -> dict:
     return result
 
 
-def bootstrap(first: list, second: list, replicates: int) -> dict:
+def bootstrap(first: list, second: list, replicates: int, seed: int = 20261107) -> dict:
     """Independently resample aligned differences with the registered RNG and quantiles."""
     a, b = ({row["problem_id"]: int(row["correct"]) for row in rows} for rows in (first, second))
     if a.keys() != b.keys() or len(a) != len(first) or len(b) != len(second):
         raise ValueError("Unaligned or repeated bootstrap identities")
     delta = np.array([a[key] - b[key] for key in sorted(a)])
-    rng = np.random.default_rng(20261107)
+    rng = np.random.default_rng(seed)
     samples = np.concatenate([delta[rng.integers(len(delta), size=(min(256, replicates - i), len(delta)))].mean(1)
                               for i in range(0, replicates, 256)])
     low, high = np.quantile(samples, [0.025, 0.975])
@@ -308,7 +308,11 @@ def verify_trace(directory: Path, data: dict, config: dict) -> dict:
         for metric in metrics:
             q = np.asarray(metric["candidate_quality"], dtype=np.float64)
             novelty = np.asarray(metric["candidate_novelty"], dtype=np.float32)
-            base = ((q - q.mean()) / (q.std() + 1e-8)).astype(np.float32)
+            base = (
+                np.zeros(len(q), dtype=np.float32)
+                if (q == q[0]).all()
+                else ((q - q.mean()) / (q.std() + 1e-8)).astype(np.float32)
+            )
             weight = base + np.float32(config["novelty_weight"] if condition == "main" else 0) * novelty
             if not np.allclose(weight, metric["candidate_weights"], rtol=0, atol=2e-7):
                 raise ValueError("Recorded update coefficients differ from amended equation")
@@ -366,7 +370,12 @@ def verify_all(pilot: Path, continuation: Path, data_directory: Path, fresh_dire
         split = config.get("primary_split", "test")
         result["studies"][name] = {
             "evaluations": evaluations,
-            "primary": bootstrap(raw["main"]["sets"][split], raw["reward_only"]["sets"][split], config["bootstrap_replicates"]),
+            "primary": bootstrap(
+                raw["main"]["sets"][split],
+                raw["reward_only"]["sets"][split],
+                config["bootstrap_replicates"],
+                seed=config.get("data_seed", 20261107),
+            ),
             "trace": verify_trace(directory, available, config),
             "exports": {c: verify_export(directory / c, experiment, c) for c in ("main", "reward_only")},
             "phase_boundary_overrun_seconds": {

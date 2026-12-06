@@ -15,6 +15,26 @@ def read_json(path: Path, fallback):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else fallback
 
 
+def _build_narrative(summary: dict) -> dict:
+    """Generate narrative strings for live and static dashboard views from one source of truth."""
+    if not summary or not summary.get("methods"):
+        return {}
+    from .reporting import NEURIPS_REVIEW_URL, dynamics_description, replay_description, template_description
+
+    return {
+        "dynamics": dynamics_description(summary),
+        "templates": template_description(summary),
+        "replay": replay_description(),
+        "review": NEURIPS_REVIEW_URL,
+    }
+
+
+def _dashboard_html_path() -> Path:
+    """Locate web/index.html relative to the package root, with a CWD fallback."""
+    candidate = Path(__file__).resolve().parents[2] / "web" / "index.html"
+    return candidate if candidate.is_file() else Path("web/index.html")
+
+
 def dashboard_state(directory: Path) -> dict:
     """Expose compact experiment state and curves, not large logs/checkpoints or .env."""
     experiment = read_json(directory / "experiment.json", {"phase": "not_started"})
@@ -37,9 +57,11 @@ def dashboard_state(directory: Path) -> dict:
             }
             for name, rows in evaluation.get("sets", {}).items()
         }
+    summary = read_json(directory / "summary.json", {})
     return {
         "experiment": experiment,
-        "summary": read_json(directory / "summary.json", {}),
+        "summary": summary,
+        "narrative": _build_narrative(summary),
         "evaluation_progress": evaluation_progress,
         "progress": {name: read_json(directory / name / "progress.json", {}) for name in ("main", "reward_only")},
         "curves": {name: read_json(directory / name / "metrics.json", []) for name in ("main", "reward_only")},
@@ -62,10 +84,11 @@ def serve(directory: Path, port: int, audit: dict | None = None) -> None:
                 state = dashboard_state(directory)
                 if completed_summary is not None:
                     state["summary"] = completed_summary
+                    state["narrative"] = _build_narrative(completed_summary)
                 body = json.dumps(state, allow_nan=False).encode()
                 content_type = "application/json; charset=utf-8"
             elif route in ("/", "/index.html"):
-                body = Path("web/index.html").read_bytes()
+                body = _dashboard_html_path().read_bytes()
                 content_type = "text/html; charset=utf-8"
             else:
                 self.send_error(404)

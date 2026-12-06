@@ -151,8 +151,14 @@ class ModelRunner:
             "streamer": BatchLogStreamer(self.tokenizer, self.log, scope, [r["id"] for r in rows]),
         }
         if sampled:
-            # Explicitly disable model-card top-k/top-p defaults for the registered sampler.
-            options.update(temperature=self.config["sampled_temperature"], top_p=1.0, top_k=0)
+            # Explicitly override model-card top-k/top-p defaults for the registered sampler;
+            # repetition_penalty is not overridden and inherits 1.1 from the pinned Qwen generation_config.json:
+            # https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/7ae557604adf67be50417f59c2c2f167def9a775/generation_config.json
+            options.update(
+                temperature=self.config["sampled_temperature"],
+                top_p=self.config["sampled_top_p"],
+                top_k=0,
+            )
         torch.manual_seed(sample_seed)
         start = time.perf_counter()
         output = self.model.generate(**inputs, **options)

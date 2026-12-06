@@ -82,6 +82,7 @@
           "generations_observed": 0,
           "candidates_observed": 0,
           "candidates_positive_novelty": 0,
+          "candidates_tiny_positive_novelty": 0,
           "generations_positive_novelty": 0,
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
@@ -109,6 +110,7 @@
           "generations_observed": 0,
           "candidates_observed": 0,
           "candidates_positive_novelty": 0,
+          "candidates_tiny_positive_novelty": 0,
           "generations_positive_novelty": 0,
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
@@ -217,6 +219,7 @@
           "generations_observed": 19,
           "candidates_observed": 570,
           "candidates_positive_novelty": 15,
+          "candidates_tiny_positive_novelty": 1,
           "generations_positive_novelty": 10,
           "generations_weight_changed": 9,
           "candidates_weight_changed": 14,
@@ -264,6 +267,7 @@
           "generations_observed": 19,
           "candidates_observed": 570,
           "candidates_positive_novelty": 15,
+          "candidates_tiny_positive_novelty": 1,
           "generations_positive_novelty": 10,
           "generations_weight_changed": 9,
           "candidates_weight_changed": 14,
@@ -392,6 +396,7 @@
           "generations_observed": 19,
           "candidates_observed": 570,
           "candidates_positive_novelty": 13,
+          "candidates_tiny_positive_novelty": 0,
           "generations_positive_novelty": 9,
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
@@ -439,6 +444,7 @@
           "generations_observed": 19,
           "candidates_observed": 570,
           "candidates_positive_novelty": 13,
+          "candidates_tiny_positive_novelty": 0,
           "generations_positive_novelty": 9,
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
@@ -2840,7 +2846,7 @@
     "generations": 19,
     "first_differing_generation": 2,
     "cosine_by_generation": [
-      1.0000000000000002,
+      1.0,
       0.9999999318095829,
       0.976184975586223,
       0.9797298541369323,
@@ -2976,11 +2982,16 @@
     "date": "2026-11-26",
     "review": "https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/scientific-audit-2026-11-26.md",
     "experiment_sha256": "acd8122d7cfe211334d273370fe2a7c4115a30dd648c641a89319f55bfcd6c31",
+    "study_stage": "generations 1\u201319",
     "malformed_training": {
       "main": 9,
       "reward_only": 11
     },
     "changed_probe_gates": 0,
+    "changed_probe_gates_by_arm": {
+      "main": 0,
+      "reward_only": 0
+    },
     "populations": 13,
     "strict_primary": {
       "n": 2048,

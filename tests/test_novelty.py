@@ -48,3 +48,9 @@ def test_memory_bound_shuffle_and_resume():
 def test_gate_must_be_boolean_not_reward():
     with pytest.raises(TypeError):
         CorrectMemory(6, 0).score(torch.ones(2, 1, 2), torch.tensor([[1.0], [0.1]]))
+
+
+@pytest.mark.parametrize("capacity", [0, -1])
+def test_memory_rejects_non_positive_capacity(capacity):
+    with pytest.raises(ValueError, match="capacity"):
+        CorrectMemory(capacity, 0)

@@ -101,7 +101,7 @@ def inspect_trace(directory, data, config, raw):
             for i, (a, b) in enumerate(zip(metrics["main"], metrics["reward_only"], strict=True))
             if a["candidate_weights"] != b["candidate_weights"]
         ),
-        len(metrics["main"]) - 1,
+        None,
     )
     lookup = {r["id"]: r for split in data.values() for r in split}
     mdir = directory / "main/model"
@@ -110,7 +110,8 @@ def inspect_trace(directory, data, config, raw):
         (mdir / "chat_template.jinja").read_text(encoding="utf-8")
     )
     decoding = read(mdir / "generation_config.json")
-    eos = set(decoding["eos_token_id"])
+    raw_eos = decoding["eos_token_id"]
+    eos = {raw_eos} if isinstance(raw_eos, int) else set(raw_eos)
 
     @lru_cache(maxsize=16384)
     def rendered(prompt):
@@ -276,7 +277,7 @@ def inspect_trace(directory, data, config, raw):
         validation_populations=len(val),
         phase_prompt_times=times,
         execution_revisions=launches,
-        first_different_coefficient_update=first_divergence + 1,
+        first_different_coefficient_update=None if first_divergence is None else first_divergence + 1,
         pre_update_paired_responses=len(pairs),
         pre_update_different_responses=sum(x != y for x, y in pairs),
         decoding=decoding,
