@@ -1,0 +1,185 @@
+{
+  "checked_at": "2026-12-06T21:14:08.447157+00:00",
+  "github_revision": "cca4eea58848cea53d42c09a31a06389763f6822",
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/docs/site/continuation-seed0-gen100/index.html",
+      "bytes": 19141,
+      "sha256": "b35da5bd5ad38f174cc52a6e6197527eb3450b8ab79004f747c7ee92452ad119"
+    },
+    {
+      "url": "https://burnycoder.github.io/evolutionary-strategies-novelty-search-llm-training/continuation-seed0-gen100/index.html?revision=cca4eea58848cea53d42c09a31a06389763f6822",
+      "bytes": 19141,
+      "sha256": "b35da5bd5ad38f174cc52a6e6197527eb3450b8ab79004f747c7ee92452ad119"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/docs/site/continuation-seed0-gen100/status.json",
+      "bytes": 707618,
+      "sha256": "81b40961903930334b4f167d6ae829222e240e1eddeb6f9dc8c75a2d854d365d"
+    },
+    {
+      "url": "https://burnycoder.github.io/evolutionary-strategies-novelty-search-llm-training/continuation-seed0-gen100/status.json?revision=cca4eea58848cea53d42c09a31a06389763f6822",
+      "bytes": 707618,
+      "sha256": "81b40961903930334b4f167d6ae829222e240e1eddeb6f9dc8c75a2d854d365d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/docs/site/index.html",
+      "bytes": 19141,
+      "sha256": "b35da5bd5ad38f174cc52a6e6197527eb3450b8ab79004f747c7ee92452ad119"
+    },
+    {
+      "url": "https://burnycoder.github.io/evolutionary-strategies-novelty-search-llm-training/index.html?revision=cca4eea58848cea53d42c09a31a06389763f6822",
+      "bytes": 19141,
+      "sha256": "b35da5bd5ad38f174cc52a6e6197527eb3450b8ab79004f747c7ee92452ad119"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/docs/site/status.json",
+      "bytes": 205881,
+      "sha256": "e97e7d095c4f1a0ee9b42cefd238090fe8936dd0d181abc2b0b5b29caccae3a2"
+    },
+    {
+      "url": "https://burnycoder.github.io/evolutionary-strategies-novelty-search-llm-training/status.json?revision=cca4eea58848cea53d42c09a31a06389763f6822",
+      "bytes": 205881,
+      "sha256": "e97e7d095c4f1a0ee9b42cefd238090fe8936dd0d181abc2b0b5b29caccae3a2"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/output/pdf/novelty-es-continuation-seed0-gen100.pdf",
+      "bytes": 719523,
+      "sha256": "0ae807ac1e9579f41fdd250bcef4598197ba562b9385a48a218628fd93da5467"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/output/pdf/novelty-es-pilot.pdf",
+      "bytes": 554684,
+      "sha256": "0e42fd9850a72fc9b7cf69d02ef10ac1bc87c84ad26c3db28212c337501477aa"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/README.md",
+      "bytes": 62957,
+      "sha256": "f48096c3de8a0cdd02d4ae87be09bdcfc10b896022d08f9cf3d58cec8f2c6005"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/all-experiments.md",
+      "bytes": 10607,
+      "sha256": "246a19bcc138ce4bffeaad847dede8244a4c864cec7a9afc132f2edecc60a33c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/experiment-continuation-interrupted.md",
+      "bytes": 1774,
+      "sha256": "a52658e6376b18ab873070388d18bfa447b350f55a88db38ab5fe3e72b4a7310"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/experiment-continuation-seed0-gen100.md",
+      "bytes": 45481,
+      "sha256": "3671fbb03945d2399c37d87705c3b345ed1cd72736735eee79b24b4b28a1da6d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/experiment-pilot.md",
+      "bytes": 32232,
+      "sha256": "9b91bd8a75a855132f433a6a358760f7968d94d925b438a000cfa974dce4b763"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/figures/accuracy.png",
+      "bytes": 37425,
+      "sha256": "eea6e4242e4b92c5d1f357ea8909180e4df3e087c9274074504377007667bb8b"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/figures/architecture.png",
+      "bytes": 132291,
+      "sha256": "a400b29edf6e2773b188bacd71e16e5ed36eb6675aefb698e84e5ea671e0444f"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/figures/continuation-seed0-gen100/accuracy.png",
+      "bytes": 34738,
+      "sha256": "0ec02d6a5dd39eeda0ff320f25d0dea6eee88b3cfacdb788389e93e23764270f"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/figures/continuation-seed0-gen100/architecture.png",
+      "bytes": 132291,
+      "sha256": "a400b29edf6e2773b188bacd71e16e5ed36eb6675aefb698e84e5ea671e0444f"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/figures/continuation-seed0-gen100/dynamics.png",
+      "bytes": 133114,
+      "sha256": "7286228a87f519f46b2f5f7365046aa58300a2bfdfe93a1fac0be8bade5f3970"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/figures/continuation-seed0-gen100/training.gif",
+      "bytes": 1471346,
+      "sha256": "ff5b224c6b889cc556fa2d9c9f4c308b5c743941e99c07c0834b84d2390f6346"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/figures/continuation-seed0-gen100/training.png",
+      "bytes": 241913,
+      "sha256": "b7c7d6f0fda9eff371fdcdd8fa7c10fd7946f2f4388ab176d83ef3261dac8056"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/figures/dynamics.png",
+      "bytes": 91156,
+      "sha256": "b765fc89d298e6197a2ef90af4ffa50ac7ed844197a3d75907b963672c6be6b3"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/figures/overview/poster.png",
+      "bytes": 468038,
+      "sha256": "861b9d89ed0c0c389fd982674ba32a0b1cbad4d7d1744186713ccbfbb536281a"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/figures/overview/x-post.png",
+      "bytes": 146246,
+      "sha256": "713ef67c11ec57fc23c578f4851f04e95df03a2eab0f5be796b3b0ec4486f452"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/figures/training.gif",
+      "bytes": 300349,
+      "sha256": "405f292668249adaf31d884c8b5ed3b810240f14386de633736c86211066472c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/figures/training.png",
+      "bytes": 177632,
+      "sha256": "148402d1fad308e7c2911ef88903d1ee43242e8e55d98c8aab74ca967a21ff6d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/reviews/archive-2026-11-26.json",
+      "bytes": 2919,
+      "sha256": "ff078df3682694b0c529e7542e9faa75ac440b8f1c7f9a840f2f3c7ce1ed01e7"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/reviews/embedding-inputs-2026-11-26.json",
+      "bytes": 622,
+      "sha256": "17e2a98e456d8cd2dcb6cd5cbe63e4b72ab6f7b60d86335cfff0929062d5101d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/reviews/neurips-review-2026-12-05.md",
+      "bytes": 18073,
+      "sha256": "7692f37df2d0ff8ab5506fa60165e882cc226d37fd108f6b6c2d88a140cc0c7f"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/reviews/registered-rule-evidence-2026-11-26.json",
+      "bytes": 130861,
+      "sha256": "7d2c9a53ca55433c6b4459207cb6b57c95b0383f8e594634659c5e510bb6c964"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/reviews/scientific-audit-2026-11-26.md",
+      "bytes": 11339,
+      "sha256": "3f7745acfa7f30224621795de63cf17284f5d6e3939b3e4447c509f433240dd4"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/summaries/continuation-seed0-gen100.json",
+      "bytes": 92673,
+      "sha256": "d6d2826ae7336a741833baada652b13a583dc22eff01321b7f504ba136bc8e59"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/cca4eea58848cea53d42c09a31a06389763f6822/reports/summaries/pilot.json",
+      "bytes": 74658,
+      "sha256": "18d4cb7ec4617c5e7771c997e65c707c2513ea6c01a43cbf461b4160d4b7dec3"
+    }
+  ],
+  "collection": "https://huggingface.co/collections/BurnyCoder/evolution-strategies-with-llm-novelty-6aeef0a424ee9d502250b8ff",
+  "hub_revisions": {
+    "BurnyCoder/novelty-es-qwen2.5-0.5b-main-seed0": "ea565dd955f811e5ed3268f783c04e9f7ce2d25e",
+    "BurnyCoder/novelty-es-qwen2.5-0.5b-reward-only-seed0": "18debe5f993f7c7a17c70bc0a95710b667b81011",
+    "BurnyCoder/novelty-es-pilot-artifacts": "e28755fa61f7b3b172f31dfc622ad4d86aab709d",
+    "BurnyCoder/novelty-es-qwen2.5-0.5b-main-seed0-gen100": "629c0618bf699e5550ddbe43067bd96a4244d675",
+    "BurnyCoder/novelty-es-qwen2.5-0.5b-reward-only-seed0-gen100": "9a35990c7639890d4a57eaa670d7735d7a4aef8c",
+    "BurnyCoder/novelty-es-continuation-seed0-gen100-artifacts": "f71948a46e7e75dd77ece4028f7ec11d6e932926"
+  }
+}
