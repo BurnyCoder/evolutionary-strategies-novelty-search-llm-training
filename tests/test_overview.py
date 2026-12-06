@@ -146,3 +146,18 @@ def test_write_overview_creates_figures_gifs_and_blocks(tmp_path):
     readme = (tmp_path / "README.md").read_text(encoding="utf-8")
     assert readme.count("<!-- BEGIN GENERATED") == len(BLOCKS) + 2
     assert "Novelty ES (main)" in readme
+
+
+def test_write_overview_marks_an_unfinished_study_instead_of_failing(tmp_path):
+    """A study without held-out control results yields explicit incomplete blocks, no figures and no exception."""
+    shutil.copytree(SUMMARIES, tmp_path / "reports/summaries")
+    shutil.copyfile("README.md", tmp_path / "README.md")
+    path = tmp_path / "reports/summaries/continuation-seed0-gen100.json"
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    summary["methods"]["reward_only"].pop(summary.get("primary_split", "test"))
+    summary["primary"] = None
+    path.write_text(json.dumps(summary), encoding="utf-8")
+    write_overview(tmp_path, {})
+    readme = (tmp_path / "README.md").read_text(encoding="utf-8")
+    assert readme.count("Overview not generated: held-out results are incomplete for continuation-seed0-gen100") == len(BLOCKS)
+    assert not (tmp_path / "reports/figures/overview").exists()

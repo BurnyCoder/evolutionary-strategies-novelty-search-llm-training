@@ -469,11 +469,26 @@ def animate_training(run_dir: Path, title: str, output: Path, fps: int = 8) -> b
     return True
 
 
+def incomplete(summaries: dict[str, dict | None]) -> list[str]:
+    """Studies that lack a summary, a held-out primary result for some condition, or the paired primary contrast."""
+    missing = []
+    for slug, summary in summaries.items():
+        methods = (summary or {}).get("methods", {})
+        if not summary or not summary.get("primary") or any(
+                "accuracy" not in methods.get(name, {}).get(_split(summary), {}) for name in ORDER):
+            missing.append(slug)
+    return missing
+
+
 def write_overview(output_root: Path, run_dirs: dict[str, Path]) -> None:
     """Refresh the README overview blocks and write the summary figures from both studies' records."""
     summaries = {slug: read_json(output_root / "reports/summaries" / f"{slug}.json", None) for slug in STUDIES}
-    if not all(summaries.values()):
-        print("Overview skipped: both study summaries are required.")
+    if missing := incomplete(summaries):
+        # Unfinished studies are reported, not hidden: the blocks say so instead of keeping stale completed results.
+        note = f"\n_Overview not generated: held-out results are incomplete for {', '.join(missing)}._\n"
+        for label in BLOCKS:
+            replace_generated_block(output_root / "README.md", label, note)
+        print(note.strip())
         return
     pilot, continuation = summaries["pilot"], summaries["continuation-seed0-gen100"]
     configs = [json.loads(Path(f"configs/{name}.json").read_text(encoding="utf-8")) for name in ("pilot", "continuation")]
