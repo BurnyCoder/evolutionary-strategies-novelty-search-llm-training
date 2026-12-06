@@ -1,18 +1,106 @@
 # Full-weight ES with LLM response novelty
 
-The [independent scientific audit](reports/reviews/scientific-audit-2026-11-26.md) traces both primary comparisons to saved responses. Neither observed comparison favors novelty. The historical grader awarded some training rewards to responses with an extra answer delimiter. The audit quantifies the discrepancy and the uncertainty about training under a stricter rule. A later [NeurIPS-style review](reports/reviews/neurips-review-2026-12-05.md) re-derives every headline number without the project's own code. It also replays the recorded optimizer updates on the GPU and measures how much the novelty term actually changed training.
-
-**In plain terms.** Rewarding different correct answers did not measurably help in either run. Both trained models beat the original model partly because they answer briefly, while the original often runs out of tokens. By the end of the longer run, both had settled on one short answer pattern, subtracting the numbers, which solves only some puzzles. The novelty bonus was a very small part of each training step. With one training run per arm, the experiment cannot tell a small real effect from the ordinary difference between two training runs.
-
-**For specialists.** Neither paired comparison supports H1, and the problem-bootstrap intervals are conditional on one seed pair. The arms share perturbation seeds, so coefficient cosines approximate update-direction cosines. The direct novelty term ‖γN‖ is a small share of each coefficient vector, but the arms' update directions decorrelate once their task scores differ. The arms' coefficient difference is therefore almost entirely induced by their diverging task scores, so with one seed pair the endpoint contrast cannot separate a directed novelty effect from trajectory-to-trajectory variability. Gains over the original model mix arithmetic with a format and brevity shift; the original model often hits the 128-token cap. Subtraction-only templates are rare at the pilot's generation 19 but account for most correct answers of both arms at generation 100. The generated result blocks below give the exact numbers.
-
 This research project tests whether rewarding **correct but different answers** helps evolution strategies fine-tune a language model. It combines an adapted [ExTra](https://arxiv.org/abs/2606.24994) response-memory mechanism with full-weight optimization inspired by [ES at Scale](https://arxiv.org/abs/2509.24372). Each candidate is a small Gaussian perturbation of every unique model parameter; exact arithmetic grades its Countdown answers, and a frozen embedding model measures novelty among correct answers. The combination is an adaptation, not a reproduction of either paper.
 
-The first local GPU experiment is complete: one main-method seed, one matched reward-only ES seed, and the original pretrained instruction model without task-specific updates here. Model execution finished within the persisted overall deadline. [Amendment A](reports/preregistration.md#amendment-a-source-aligned-weighting-before-either-trained-condition) preceded the first training generation but followed calibration and partial baseline evaluation. Later multi-seed and scratch studies remain planned. The generated results below and [full report](reports/experiment-pilot.md) retain the positive and negative findings.
+**Motivation.** [ES at Scale](https://arxiv.org/abs/2509.24372) fine-tunes every weight of a language model with evolution strategies (ES), including on Countdown arithmetic. [ExTra](https://arxiv.org/abs/2606.24994) adds an exploration bonus to policy-gradient training of language models: a correct response earns more when its embedding lies far from earlier correct responses. [Novelty-seeking ES](https://arxiv.org/abs/1712.06560) used behavioural novelty to help ES explore in control tasks. This project asks whether ExTra's correctness-gated response bonus also helps full-weight ES on a language task.
 
-A [registered longer continuation](reports/preregistration-continuation.md) extends both existing arms to generation 100 under the same training method, with a fresh disjoint primary evaluation set. An OS interruption stopped its control training, and that attempt's deadline expired. The separately [registered recovery](reports/preregistration-recovery.md) reused the completed main model and recorded recovery of the unfinished control state under a new bounded allowance, while retaining the interrupted evidence and original deadlines. The initial recovered control tensors were later overwritten, limiting independent verification. The fixed target and analysis do not depend on interim accuracy. See the [restoration and inspection commands](docs/continuation.md).
+**How it works.** Each generation, ES samples a population of seeded Gaussian perturbations of all weights of [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct). Every candidate answers the same arithmetic prompts, an exact verifier grades the answers, and task rewards are z-scored across the population. The main arm adds a bonus for correct probe answers whose [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) embeddings lie far from remembered correct answers; the matched control uses task reward alone. The update moves the FP32 master weights along the reward-weighted perturbations. Final checkpoints are compared on held-out problems with each other and with the original model.
 
-The [longer-training results](https://burnycoder.github.io/evolutionary-strategies-novelty-search-llm-training/continuation-seed0-gen100/), [paper](output/pdf/novelty-es-continuation-seed0-gen100.pdf), and [interpretation](reports/analysis-notes-continuation.md) cover the recovered comparison. Download the [novelty model](https://huggingface.co/BurnyCoder/novelty-es-qwen2.5-0.5b-main-seed0-gen100), [reward-only model](https://huggingface.co/BurnyCoder/novelty-es-qwen2.5-0.5b-reward-only-seed0-gen100), and [raw evidence](https://huggingface.co/datasets/BurnyCoder/novelty-es-continuation-seed0-gen100-artifacts). The [original receipt](reports/publication-continuation-seed0-gen100.json) pins the first public revisions. The [scientific evidence map](reports/reviews/claim-map-2026-11-26.md) identifies which conclusions survive regrading; the [2026-12-05 claim map](reports/reviews/claim-map-2026-12-05.md) rechecks every public claim.
+**What is new.** Among the works in the [literature audit](docs/literature.md), none adds an explicit response-novelty bonus inside full-weight ES for a language model. [Beyond the Best Guess](https://arxiv.org/abs/2608.12679) studies full-weight ES and solution coverage without a novelty reward, and novelty-seeking ES targets control policies. This study pairs the novelty arm with a reward-only ES control that shares perturbation seeds and prompts, preregisters the endpoint, and publishes every response, coefficient and checkpoint.
+
+**Features:** resumable full-weight ES on one 8 GB laptop GPU, a correctness-gated novelty memory, an exact non-executing arithmetic verifier, paired bootstrap analysis, a read-only live dashboard, one command that regenerates every table, figure, paper, model card and website, and independent audits that replay the optimizer bit for bit. **Technologies:** Python 3.12, uv, PyTorch, Transformers, Sentence Transformers, NumPy, Matplotlib, ReportLab, the Hugging Face Hub and GitHub Pages.
+
+**Results and releases:** [interactive pilot results](https://burnycoder.github.io/evolutionary-strategies-novelty-search-llm-training/) · [interactive continuation results](https://burnycoder.github.io/evolutionary-strategies-novelty-search-llm-training/continuation-seed0-gen100/) · [pilot paper](output/pdf/novelty-es-pilot.pdf) · [continuation paper](output/pdf/novelty-es-continuation-seed0-gen100.pdf) · [Hugging Face collection](https://huggingface.co/collections/BurnyCoder/evolution-strategies-with-llm-novelty-6aeef0a424ee9d502250b8ff) · [all experiments](reports/all-experiments.md)
+
+## Highlights
+
+<!-- BEGIN GENERATED HIGHLIGHTS -->
+<!-- END GENERATED HIGHLIGHTS -->
+
+The [independent scientific audit](reports/reviews/scientific-audit-2026-11-26.md) traces both primary comparisons to saved responses. Neither observed comparison favors novelty. The historical grader awarded some training rewards to responses with an extra answer delimiter. The audit quantifies the discrepancy and the uncertainty about training under a stricter rule. A later [NeurIPS-style review](reports/reviews/neurips-review-2026-12-05.md) re-derives every headline number without the project's own code. It also replays the recorded optimizer updates on the GPU and measures how much the novelty term actually changed training.
+
+## The paper at a glance
+
+**For an X/Twitter post.** The question, held-out accuracy of all three conditions in both studies, and the main findings, generated from the two result summaries:
+
+![Summary card: question, held-out accuracy with 95% intervals for both studies, and the main findings](reports/figures/overview/x-post.png)
+
+**As a conference poster.** Question, method, setup, results, diagnostics and limitations on one page:
+
+![Poster: question and method, pipeline diagram, accuracy with intervals, novelty share per generation, answer forms, findings and limitations](reports/figures/overview/poster.png)
+
+**Architecture.** One ES generation, as executed by [`training.py`](src/novelty_es/training.py) and [`optimizer.py`](src/novelty_es/optimizer.py):
+
+![Pipeline architecture](reports/figures/architecture.png)
+
+The same pipeline as a graph, including checkpoints, evaluation and reporting:
+
+```mermaid
+flowchart LR
+  D[Disjoint witnessed arithmetic data] --> P[Same rotating prompts and fixed probes]
+  M[FP32 master weights] --> N[Seeded full-weight Gaussian candidates]
+  P --> G[BF16 model generation]
+  N --> G
+  G --> Q[Exact AST task reward]
+  G --> E[Frozen MiniLM embeddings]
+  E --> A[Correct historical and sibling answers]
+  A --> F[Add correctness-gated novelty]
+  Q --> Z[Population z-score of task reward]
+  Z --> F
+  F --> R[Weighted Gaussian update]
+  R --> M
+  M --> C[Atomic checkpoint and live metrics]
+  M --> T[Held-out final evaluation]
+  T --> O[Generated report, paper and website]
+```
+
+## Results visualized
+
+**Training, generation by generation (animation).** Both arms of the continuation, from the recorded per-generation metrics. Left: population mean task reward. Middle: population exact accuracy on training prompts. Right: each perturbed candidate's task reward against its applied update weight. Within the control, the weight is a z-score of task reward, so its points lie on a straight line; the main arm's points leave their line only by the novelty bonus. These are training-prompt statistics, not held-out accuracy. The [pilot animation](reports/figures/training.gif) shows the first study.
+
+![Animated training curves and per-candidate update weights for both continuation arms](reports/figures/continuation-seed0-gen100/training.gif)
+
+**Held-out accuracy.** Pilot test set first, then the continuation's fresh set, with problem-bootstrap 95% intervals:
+
+![Pilot test accuracy with problem-bootstrap intervals](reports/figures/accuracy.png)
+
+![Continuation fresh-set accuracy with problem-bootstrap intervals](reports/figures/continuation-seed0-gen100/accuracy.png)
+
+**Training curves.** Population means of perturbed candidates on training prompts in the continuation; not held-out performance:
+
+![Continuation training curves: population mean task reward, novelty and accuracy](reports/figures/continuation-seed0-gen100/training.png)
+
+**How much novelty entered each update.** The novelty share of each applied main-arm update, and the cosine between the two arms' updates:
+
+![Novelty share of each update and cosine between the arms' updates, continuation](reports/figures/continuation-seed0-gen100/dynamics.png)
+
+<details>
+<summary>The same training and dose figures for the pilot</summary>
+
+![Pilot training curves: population mean task reward, novelty and accuracy](reports/figures/training.png)
+
+![Novelty share of each update and cosine between the arms' updates, pilot](reports/figures/dynamics.png)
+
+</details>
+
+**Interactive results.** The [pilot dashboard](https://burnycoder.github.io/evolutionary-strategies-novelty-search-llm-training/) and the [continuation dashboard](https://burnycoder.github.io/evolutionary-strategies-novelty-search-llm-training/continuation-seed0-gen100/) show evaluation progress, training measurements, held-out results with intervals, whether the novelty term was actually applied, and every condition's answer to the same test problem. During training, `uv run novelty-es dashboard` serves the same view live and read-only at `http://127.0.0.1:8765`.
+
+## Concrete examples: inputs, outputs and ground truth
+
+<!-- BEGIN GENERATED EXAMPLES -->
+<!-- END GENERATED EXAMPLES -->
+
+## In plain terms
+
+Rewarding different correct answers did not measurably help in either run. Both trained models beat the original model partly because they answer briefly, while the original often runs out of tokens. By the end of the longer run, both had settled on one short answer pattern, subtracting the numbers, which solves only some puzzles. The novelty bonus was a very small part of each training step. With one training run per arm, the experiment cannot tell a small real effect from the ordinary difference between two training runs.
+
+## For specialists
+
+Neither paired comparison supports H1, and the problem-bootstrap intervals are conditional on one seed pair. The arms share perturbation seeds, so coefficient cosines approximate update-direction cosines. The direct novelty term ‖γN‖ is a small share of each coefficient vector, but the arms' update directions decorrelate once their task scores differ. The arms' coefficient difference is therefore almost entirely induced by their diverging task scores, so with one seed pair the endpoint contrast cannot separate a directed novelty effect from trajectory-to-trajectory variability. Gains over the original model mix arithmetic with a format and brevity shift; the original model often hits the 128-token cap. Subtraction-only templates are rare at the pilot's generation 19 but account for most correct answers of both arms at generation 100. The generated result blocks below give the exact numbers.
+
+## Detailed results
+
+### Longer continuation (fresh evaluation set)
 
 <!-- BEGIN GENERATED CONTINUATION RESULTS -->
 The directional improvement hypothesis was not supported in this seed: main accuracy did not exceed reward-only ES. The paired interval includes zero, so this does not establish a performance difference.
@@ -34,6 +122,8 @@ Post-hoc answer-form check on the fresh set: 144 of 151 correct main answers and
 The historical scorer accepted one complete answer block even when an extra delimiter appeared. Applying the balanced-tag reading to the saved training responses changes 39 novelty-arm and 37 control-arm rewards in this training stage, including 1 changes to fixed-probe novelty eligibility. On the saved final outputs the balanced-tag difference is -0.342 percentage points (paired 95% interval -1.025 to +0.342). The novelty checkpoint alone solved 21 problems and the control alone solved 28. The post-hoc two-sided exact McNemar p-value is 0.3916. Both decoding paths inherit a repetition penalty of 1.1. The measured checkpoints reflect the historical rewards. The outcomes of training with balanced tags are unknown. [Evidence](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/scientific-audit-2026-11-26.md).
 <!-- END GENERATED CONTINUATION RESULTS -->
 
+### Pilot (original test set)
+
 <!-- BEGIN GENERATED PILOT RESULTS -->
 The directional improvement hypothesis was not supported in this seed: main accuracy did not exceed reward-only ES. The paired interval includes zero, so this does not establish a performance difference.
 
@@ -54,46 +144,65 @@ Post-hoc answer-form check on the test set: 1 of 23 correct main answers and 1 o
 The historical scorer accepted one complete answer block even when an extra delimiter appeared. Applying the balanced-tag reading to the saved training responses changes 9 novelty-arm and 11 control-arm rewards in this training stage, including 0 changes to fixed-probe novelty eligibility. On the saved final outputs the balanced-tag difference is +0.000 percentage points (paired 95% interval -0.244 to +0.244). The novelty checkpoint alone solved 3 problems and the control alone solved 3. The post-hoc two-sided exact McNemar p-value is 1. Both decoding paths inherit a repetition penalty of 1.1. The measured checkpoints reflect the historical rewards. The outcomes of training with balanced tags are unknown. [Evidence](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/scientific-audit-2026-11-26.md).
 <!-- END GENERATED PILOT RESULTS -->
 
-![Pilot test accuracy with problem-bootstrap intervals](reports/figures/accuracy.png)
+## Studies and run matrix
 
-![Continuation fresh-set accuracy with problem-bootstrap intervals](reports/figures/continuation-seed0-gen100/accuracy.png)
+The first local GPU experiment is complete: one main-method seed, one matched reward-only ES seed, and the original pretrained instruction model without task-specific updates here. Model execution finished within the persisted overall deadline. [Amendment A](reports/preregistration.md#amendment-a-source-aligned-weighting-before-either-trained-condition) preceded the first training generation but followed calibration and partial baseline evaluation. Later multi-seed and scratch studies remain planned. The generated results above and [full report](reports/experiment-pilot.md) retain the positive and negative findings. Pilot downloads: [novelty model](https://huggingface.co/BurnyCoder/novelty-es-qwen2.5-0.5b-main-seed0), [reward-only model](https://huggingface.co/BurnyCoder/novelty-es-qwen2.5-0.5b-reward-only-seed0) and [raw evidence](https://huggingface.co/datasets/BurnyCoder/novelty-es-pilot-artifacts).
 
-![Novelty share of each update and cosine between the arms' updates, continuation](reports/figures/continuation-seed0-gen100/dynamics.png)
+A [registered longer continuation](reports/preregistration-continuation.md) extends both existing arms to generation 100 under the same training method, with a fresh disjoint primary evaluation set. An OS interruption stopped its control training, and that attempt's deadline expired. The separately [registered recovery](reports/preregistration-recovery.md) reused the completed main model and recorded recovery of the unfinished control state under a new bounded allowance, while retaining the interrupted evidence and original deadlines. The initial recovered control tensors were later overwritten, limiting independent verification. The fixed target and analysis do not depend on interim accuracy. See the [restoration and inspection commands](docs/continuation.md).
 
-![Pipeline architecture](reports/figures/architecture.png)
+The [longer-training results](https://burnycoder.github.io/evolutionary-strategies-novelty-search-llm-training/continuation-seed0-gen100/), [paper](output/pdf/novelty-es-continuation-seed0-gen100.pdf), and [interpretation](reports/analysis-notes-continuation.md) cover the recovered comparison. Download the [novelty model](https://huggingface.co/BurnyCoder/novelty-es-qwen2.5-0.5b-main-seed0-gen100), [reward-only model](https://huggingface.co/BurnyCoder/novelty-es-qwen2.5-0.5b-reward-only-seed0-gen100), and [raw evidence](https://huggingface.co/datasets/BurnyCoder/novelty-es-continuation-seed0-gen100-artifacts). The [original receipt](reports/publication-continuation-seed0-gen100.json) pins the first public revisions. The [scientific evidence map](reports/reviews/claim-map-2026-11-26.md) identifies which conclusions survive regrading; the [2026-12-05 claim map](reports/reviews/claim-map-2026-12-05.md) rechecks every public claim.
 
-```mermaid
-flowchart LR
-  D[Disjoint witnessed arithmetic data] --> P[Same rotating prompts and fixed probes]
-  M[FP32 master weights] --> N[Seeded full-weight Gaussian candidates]
-  P --> G[BF16 model generation]
-  N --> G
-  G --> Q[Exact AST task reward]
-  G --> E[Frozen MiniLM embeddings]
-  E --> A[Correct historical and sibling answers]
-  A --> F[Add correctness-gated novelty]
-  Q --> Z[Population z-score of task reward]
-  Z --> F
-  F --> R[Weighted Gaussian update]
-  R --> M
-  M --> C[Atomic checkpoint and live metrics]
-  M --> T[Held-out final evaluation]
-  T --> O[Generated report, paper and website]
-```
+The run matrix lists every executed run and the planned ones. Values come from the frozen configurations and the result summaries.
 
-## Protocol and evidence
+<!-- BEGIN GENERATED RUN MATRIX -->
+<!-- END GENERATED RUN MATRIX -->
 
-- [Preregistration](reports/preregistration.md): hypothesis, data hashes, primary metric, falsification, timing, controls and analysis.
-- [Literature and source audit](docs/literature.md): LLM-specific alternatives, reuse, licenses and paper/code discrepancies.
-- [Source correspondence](docs/source-conformance.md): matching equations, retained differences and differential checks against pinned upstream code.
-- The [historical initialization audits](reports/initialization-audits.json) and [historical final audit](reports/final-audit.json) record the original checks. Generation-zero snapshots are missing; the [optimizer replay](reports/reviews/optimizer-replay-2026-12-05.json) re-applies the recorded updates to the pinned weights and compares the result bitwise with every saved master, so initialization is inferred from end states. The [scientific review](reports/reviews/scientific-audit-2026-11-26.md) identifies which tensors survive.
-- [Hugging Face research collection](https://huggingface.co/collections/BurnyCoder/evolution-strategies-with-llm-novelty-6aeef0a424ee9d502250b8ff): model exports and the raw evidence release.
-- [Publication receipt](reports/publication.json) and [remote integrity checks](reports/publication-audit.json): immutable Hub revisions, exact file hashes and verified publication timing.
-- [Amended training configuration](configs/pilot.json), [data manifest](data/manifest.json), [roadmap](docs/roadmap.md).
+The baseline is the original model and the control is reward-only ES. No ablation, random control or seed-sensitivity run has been executed. Each planned run needs its own preregistration, frozen before any of its results exist ([roadmap](docs/roadmap.md), [plan](reports/plan.md)).
+
+## Methodology
+
+### Model, data and grading
+
+Qwen2.5-0.5B-Instruct and all-MiniLM-L6-v2 are [pinned by commit](configs/pilot.json). The [synthetic generator and verifier](src/novelty_es/data.py) create witnessed problems and isolate number multisets across splits. Rejection sampling produces a nonuniform distribution. The verifier uses each supplied number exactly once, restricted Python syntax and exact rational arithmetic. The historical parser accepts a bare expression or one complete answer block and can overlook a stray delimiter in the surrounding text. The [pinned MiniLM configuration](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json) caps inputs at 256 WordPiece tokens including special tokens. Task fitness averages rotating training problems and fixed training probes. The historical Boolean correctness flag gates novelty. Both decoding modes inherit the [pinned Qwen repetition penalty](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/7ae557604adf67be50417f59c2c2f167def9a775/generation_config.json).
+
+### Training
+
+Each generation evaluates independent seeded Gaussian candidates. Task rewards are standardized across the population following ES at Scale. The main condition adds correctness-gated nearest-neighbor novelty afterwards, following ExTra's normalization order; the control uses standardized task reward alone. No second normalization or ranking removes the bonus. The coefficient γ = 1 is ExTra's reported default, which ExTra applies to each response's bonus. Here a candidate's bonus averages 16 fixed probes and is zero for incorrect probes, so the applied bonus stayed far below γ (see the generated dose check). No claim is made that γ = 1 suits ES. Candidate reconstruction starts from the FP32 master to avoid cumulative BF16 add/subtract drift. Checkpoints preserve weights, RNGs, archive, cursor, configuration and the original deadline. The same seed schedules support a paired comparison; validation never selects the primary checkpoint.
+
+[Amendment A](reports/preregistration.md#amendment-a-source-aligned-weighting-before-either-trained-condition) supersedes the original centered-rank rule. It was published after calibration and partial original-model evaluation, before either trained condition began. The raw coefficients support use of the amended rule from the first generation. The records describe original-pretrained initialization. Generation-zero tensors were not retained; the [optimizer replay](reports/reviews/optimizer-replay-2026-12-05.json) reproduces the saved masters exactly from the pinned weights plus the recorded updates, so initialization is inferred from the end states rather than observed. The embedding/archive history is still unavailable. [Source correspondence](docs/source-conformance.md) distinguishes equations from numerical and task adaptations.
+
+### Evaluation and analysis
 
 The main endpoint is held-out greedy accuracy of the final scheduled checkpoint. The reward-only condition differs from the main arm only by the novelty term in the update coefficients. Once the first differing update separates the trajectories, the endpoint contrast combines any directed novelty effect with run-to-run divergence, which one seed pair cannot separate ([review](reports/reviews/neurips-review-2026-12-05.md)). The original checkpoint is a pretrained baseline with no task-specific updates here. Paired problem-bootstrap intervals describe uncertainty **conditional on one training seed**. They cannot establish robustness across seeds. Sampled pass@k always uses the original-test subset, including in the continuation; it is not fresh-set accuracy. Novelty reward, expression-tree diversity and harder-problem accuracy are secondary diagnostics. Results tables and figures are generated from recorded artifacts, including failures and negative findings.
 
-## Installation
+## What happens when you run it
+
+The default pipeline is `prepare → calibrate → original → main → reward-only → held-out evaluation → report`:
+
+1. `prepare` checks the registered synthetic datasets against their SHA-256 manifest, or writes them if they are absent. `download` fetches the pinned model and embedding revisions without running them.
+2. `run` starts the registered clock. Calibration measures candidate cost and freezes one common generation count for both arms. The original model is then evaluated.
+3. The main arm trains. Each generation rebuilds every candidate from the FP32 master, generates BF16 answers to the shared rotating prompts and fixed probes, grades them, embeds the probe answers, scores correct ones against the frozen memory, computes the update weights and applies one update. Each committed generation is checkpointed atomically.
+4. The reward-only arm repeats step 3 with the same seeds and prompts, without the novelty term.
+5. Final evaluation scores each final checkpoint with greedy decoding and, on the original-test subset, with sampled decoding. Trained checkpoints are exported in Hugging Face format.
+6. `report` (one study) or `report-all` (both studies) writes the Markdown reports, figures, papers, model cards, website snapshots and the generated blocks of this README from the saved records.
+
+The training terminal and the timestamped `events.jsonl` in the run directory retain complete prompts, partial decodes and responses. `metrics.json` holds one row per committed generation, and `evaluation.json` holds every graded evaluation response. The same `run` command resumes an interrupted run with its original deadline. The [operations guide](docs/operations.md) maps every artifact.
+
+## Features and technologies
+
+- **Full-weight ES** over every unique parameter, with each candidate rebuilt from FP32 masters and generated in BF16 ([`optimizer.py`](src/novelty_es/optimizer.py), [`models.py`](src/novelty_es/models.py)).
+- **Correctness-gated novelty memory** adapted from ExTra, scored against frozen memory before seeded insertion ([`novelty.py`](src/novelty_es/novelty.py)).
+- **Exact arithmetic verifier** built on Python's [`ast`](https://docs.python.org/3.12/library/ast.html) and [`fractions`](https://docs.python.org/3.12/library/fractions.html) modules; generated expressions are never executed ([`data.py`](src/novelty_es/data.py)).
+- **Disjoint synthetic splits** with hashed manifests ([data manifest](data/manifest.json), [fresh-set manifest](data/continuation/manifest.json)).
+- **Resumable training** with atomic checkpoints, RNG states, archive, prompt cursor and the persisted absolute deadline ([`training.py`](src/novelty_es/training.py), [`runtime.py`](src/novelty_es/runtime.py)).
+- **Read-only live dashboard** bound to localhost ([`dashboard.py`](src/novelty_es/dashboard.py)).
+- **Paired statistics**: paired problem bootstrap, [pass@k](https://arxiv.org/abs/2107.03374) and an exact McNemar test ([`analysis.py`](src/novelty_es/analysis.py), [`scientific_audit.py`](src/novelty_es/scientific_audit.py)).
+- **One-command reporting** of every table, figure, paper, card, website snapshot and README block ([`reporting.py`](src/novelty_es/reporting.py), [`overview.py`](src/novelty_es/overview.py)).
+- **Independent verification**: `novelty-es verify`, a recomputation that imports nothing from the package, and a bitwise optimizer replay ([audit tools](#audit-tools-2026-12-05-extended-2026-12-06)).
+
+Technologies: Python, PyTorch, Transformers, Sentence Transformers, NumPy, a standard-library local HTTP dashboard, Matplotlib, and ReportLab. Details, deviations and experiment outcomes live in `docs/` and `reports/` rather than duplicated prose. Documentation: [uv](https://docs.astral.sh/uv/), [PyTorch](https://pytorch.org/docs/stable/), [Transformers](https://huggingface.co/docs/transformers), [Sentence Transformers](https://sbert.net/), [Matplotlib](https://matplotlib.org/stable/), [ReportLab](https://docs.reportlab.com/), [Hugging Face Hub](https://huggingface.co/docs/huggingface_hub), [GitHub Pages](https://docs.github.com/pages).
+
+## Installation and usage
 
 Requires Python 3.12, [uv](https://docs.astral.sh/uv/), and a CUDA-capable GPU compatible with the locked PyTorch CUDA 13 build. The initial target is an RTX 5070 laptop with 8 GB VRAM. FP32 master weights stay in system RAM; inference uses BF16 and layer-sized perturbation buffers. The tested dependency versions are in `uv.lock`; no paid cloud service is used.
 
@@ -105,7 +214,9 @@ Copy-Item .env.example .env
 uv run pytest -q tests/test_scientific_audit.py tests/test_verification.py tests/test_analysis.py tests/test_reporting.py
 ```
 
-For inspection of the completed studies, follow the [pinned restoration workflow](docs/continuation.md), then:
+### Reproduce the reported results from published evidence
+
+These commands read saved records only; they run no training or model inference. For inspection of the completed studies, follow the [pinned restoration workflow](docs/continuation.md), then:
 
 ```powershell
 uv run novelty-es verify --pilot-dir artifacts/restored/pilot --continuation-dir artifacts/restored/continuation --data-dir data --fresh-dir data/continuation --output-root output/verification
@@ -115,15 +226,18 @@ uv run novelty-es dashboard --run-dir artifacts/restored/pilot
 
 Run the dashboard in a second terminal at `http://127.0.0.1:8765`. The training terminal and JSONL files retain complete prompts and outputs. `.env`, caches, private credentials, intermediate weights and raw run directories are ignored by Git. Models, resumable FP32 checkpoints, complete generation traces and raw evaluations are published separately to one Hugging Face collection. See the [operations guide](docs/operations.md) for checkpoints, recovery, and artifact paths. The [generated report](reports/experiment-pilot.md) and [interactive results](https://BurnyCoder.github.io/evolutionary-strategies-novelty-search-llm-training/) show all conditions and evaluation coverage.
 
-## Method and reproducibility
+### Run a new study
 
-Qwen2.5-0.5B-Instruct and all-MiniLM-L6-v2 are [pinned by commit](configs/pilot.json). The [synthetic generator and verifier](src/novelty_es/data.py) create witnessed problems and isolate number multisets across splits. Rejection sampling produces a nonuniform distribution. The verifier uses each supplied number exactly once, restricted Python syntax and exact rational arithmetic. The historical parser accepts a bare expression or one complete answer block and can overlook a stray delimiter in the surrounding text. The [pinned MiniLM configuration](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json) caps inputs at 256 WordPiece tokens including special tokens. Task fitness averages rotating training problems and fixed training probes. The historical Boolean correctness flag gates novelty. Both decoding modes inherit the [pinned Qwen repetition penalty](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/7ae557604adf67be50417f59c2c2f167def9a775/generation_config.json).
+The completed studies ran with the commands below. Their allowances have expired, so a new run needs its own preregistration and allowance before it starts ([AGENTS.md](AGENTS.md), [restoration instructions](docs/continuation.md)). Publish and test the core before starting `run`.
 
-Each generation evaluates independent seeded Gaussian candidates. Task rewards are standardized across the population following ES at Scale. The main condition adds correctness-gated nearest-neighbor novelty afterwards, following ExTra's normalization order; the control uses standardized task reward alone. No second normalization or ranking removes the bonus. The coefficient γ = 1 is ExTra's reported default, which ExTra applies to each response's bonus. Here a candidate's bonus averages 16 fixed probes and is zero for incorrect probes, so the applied bonus stayed far below γ (see the generated dose check). No claim is made that γ = 1 suits ES. Candidate reconstruction starts from the FP32 master to avoid cumulative BF16 add/subtract drift. Checkpoints preserve weights, RNGs, archive, cursor, configuration and the original deadline. The same seed schedules support a paired comparison; validation never selects the primary checkpoint.
-
-[Amendment A](reports/preregistration.md#amendment-a-source-aligned-weighting-before-either-trained-condition) supersedes the original centered-rank rule. It was published after calibration and partial original-model evaluation, before either trained condition began. The raw coefficients support use of the amended rule from the first generation. The records describe original-pretrained initialization. Generation-zero tensors were not retained; the [optimizer replay](reports/reviews/optimizer-replay-2026-12-05.json) reproduces the saved masters exactly from the pinned weights plus the recorded updates, so initialization is inferred from the end states rather than observed. The embedding/archive history is still unavailable. [Source correspondence](docs/source-conformance.md) distinguishes equations from numerical and task adaptations.
-
-Technologies: Python, PyTorch, Transformers, Sentence Transformers, NumPy, a standard-library local HTTP dashboard, Matplotlib, and ReportLab. The default pipeline is `prepare → calibrate → original → main → reward-only → held-out evaluation → report`. Details, deviations and experiment outcomes live in `docs/` and `reports/` rather than duplicated prose. See [NOTICE](NOTICE) for adapted code attribution and [LICENSE](LICENSE) for source terms.
+```powershell
+uv run novelty-es prepare
+uv run novelty-es download
+uv run novelty-es dashboard
+uv run novelty-es run
+# The same command resumes the same run and absolute deadline after interruption.
+uv run novelty-es report
+```
 
 ## Audit tools (2026-12-05, extended 2026-12-06)
 
@@ -136,10 +250,35 @@ uv run python scripts/compare_bootstraps.py --pilot-dir artifacts/restored/pilot
 
 The replay needs the GPU and PyTorch build recorded in `experiment.json` for bitwise agreement; it performs element-wise updates only, with no model inference. The recomputation imports nothing from `novelty_es`. The bootstrap comparison runs all five copies of the registered paired bootstrap in the repository, including the one in the recomputation, on the raw records, and compares them with the recorded intervals. `report-all` then writes the [review](reports/reviews/neurips-review-2026-12-05.md) from these records. The calibration file exists only in the original run directory.
 
-## Next steps
+## Protocol, evidence and sources
+
+- [Preregistration](reports/preregistration.md): hypothesis, data hashes, primary metric, falsification, timing, controls and analysis.
+- [Literature and source audit](docs/literature.md): LLM-specific alternatives, reuse, licenses and paper/code discrepancies.
+- [Source correspondence](docs/source-conformance.md): matching equations, retained differences and differential checks against pinned upstream code.
+- The [historical initialization audits](reports/initialization-audits.json) and [historical final audit](reports/final-audit.json) record the original checks. Generation-zero snapshots are missing; the [optimizer replay](reports/reviews/optimizer-replay-2026-12-05.json) re-applies the recorded updates to the pinned weights and compares the result bitwise with every saved master, so initialization is inferred from end states. The [scientific review](reports/reviews/scientific-audit-2026-11-26.md) identifies which tensors survive.
+- [Hugging Face research collection](https://huggingface.co/collections/BurnyCoder/evolution-strategies-with-llm-novelty-6aeef0a424ee9d502250b8ff): model exports and the raw evidence release.
+- [Publication receipt](reports/publication.json) and [remote integrity checks](reports/publication-audit.json): immutable Hub revisions, exact file hashes and verified publication timing.
+- [Amended training configuration](configs/pilot.json), [data manifest](data/manifest.json), [roadmap](docs/roadmap.md).
+
+**Built on.** Each item links to its source; the [literature audit](docs/literature.md) records what was reused and what differs.
+
+- [ExTra](https://arxiv.org/abs/2606.24994) ([code](https://github.com/allen4747/extra), Apache-2.0): correct-response embedding memory and post-normalization novelty, adapted here.
+- [ES at Scale](https://arxiv.org/abs/2509.24372) ([code](https://github.com/VsonicV/es-at-scale)): full-weight Gaussian ES for language models and population z-scored rewards.
+- [Novelty-seeking ES, Conti et al.](https://arxiv.org/abs/1712.06560) ([code](https://github.com/uber-research/deep-neuroevolution)): archive-based novelty in ES for control tasks.
+- [Beyond the Best Guess](https://arxiv.org/abs/2608.12679): full-weight ES and solution coverage, which motivates the reward-only ES control.
+- [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) and [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2): the trained model and the frozen embedding model.
+- [Hutton, The Countdown Problem](https://people.cs.nott.ac.uk/pszgmh/countdown.pdf): the classical task that the synthetic variant departs from.
+- [Chen et al., pass@k estimator](https://arxiv.org/abs/2107.03374): the pass@k estimator used for sampled decoding.
+
+## To-do
 
 - [ ] Placebo arm with shuffled novelty values, to measure run-to-run divergence directly.
 - [ ] Register a larger novelty weight or a per-probe bonus so novelty is a material share of each update.
 - [ ] Add independent seed pairs before any claim about seed robustness.
 - [ ] Ablate the 0.1 legality credit and add stronger untrained baselines (longer token budget, reasoning prompt).
 - [ ] Save per-generation embedding archives so every novelty distance can be recomputed.
+- [ ] Freeze and implement the separate byte-level TinyStories study before running it ([roadmap](docs/roadmap.md)).
+
+## License and attribution
+
+See [NOTICE](NOTICE) for adapted code attribution and [LICENSE](LICENSE) for source terms.
