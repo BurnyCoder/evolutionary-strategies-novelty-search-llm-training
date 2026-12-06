@@ -481,17 +481,26 @@ def correction_note(slug: str, audit: dict | None = None) -> str:
             "Generation-zero tensors and a complete historical embedding/archive trajectory are unavailable.")
 
 
+def replace_generated_block(path: Path, label: str, body: str) -> bool:
+    """Swap the text between `<!-- BEGIN/END GENERATED {label} -->`; hand-written text around it is untouched.
+
+    Returns False, leaving the file unchanged, when the file or either marker is missing.
+    """
+    if not path.exists():
+        return False
+    text = path.read_text(encoding="utf-8")
+    start, end = f"<!-- BEGIN GENERATED {label} -->", f"<!-- END GENERATED {label} -->"
+    if start not in text or end not in text:
+        return False
+    before, after = text.split(start, 1)[0], text.split(end, 1)[1]
+    path.write_text(before + start + body + end + after, encoding="utf-8", newline="\n")
+    return True
+
+
 def refresh_readme(path: Path, summary: dict, table: list[list[str]]) -> None:
     """Replace only the explicitly marked result block from the same recorded summary."""
-    if not path.exists():
-        return
-    text = path.read_text(encoding="utf-8")
     label = "CONTINUATION" if summary.get("continuation") else "PILOT"
     slug = "continuation-seed0-gen100" if summary.get("continuation") else "pilot"
-    start, end = f"<!-- BEGIN GENERATED {label} RESULTS -->", f"<!-- END GENERATED {label} RESULTS -->"
-    if start not in text or end not in text:
-        return
-    before, after = text.split(start, 1)[0], text.split(end, 1)[1]
     result = (
         f"\n{summary['finding']}\n\n{outcome_description(summary)}\n\n{markdown_table(table)}\n\n"
         f"{summary['interval_scope']} [Full report](reports/experiment-{slug}.md).\n"
@@ -501,7 +510,7 @@ def refresh_readme(path: Path, summary: dict, table: list[list[str]]) -> None:
             result += f"\n{extra} [Review]({NEURIPS_REVIEW_URL}).\n"
     if audit := summary.get("scientific_audit"):
         result += f"\n{audit_description(audit)} [Evidence]({REVIEW_URL}).\n"
-    path.write_text(before + start + result + end + after, encoding="utf-8", newline="\n")
+    replace_generated_block(path, f"{label} RESULTS", result)
 
 
 def outcome_description(summary: dict) -> str:

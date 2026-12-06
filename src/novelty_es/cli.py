@@ -50,6 +50,10 @@ def main() -> None:
             for name, directory in (("pilot", args.pilot_dir), ("continuation", args.continuation_dir)):
                 audit = summary_for(evidence, directory, name) if evidence else None
                 report(directory, args.output_root, staged=True, audit=audit)
+            from .overview import write_overview
+
+            # The README overview, X card, poster and GIFs need both studies' summaries and metric records.
+            write_overview(args.output_root, {"pilot": args.pilot_dir, "continuation-seed0-gen100": args.continuation_dir})
             if evidence:
                 write_review(source, args.output_root)
             from .neurips_review import write_neurips_review

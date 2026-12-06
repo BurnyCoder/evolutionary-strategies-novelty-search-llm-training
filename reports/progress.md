@@ -42,3 +42,24 @@ Intentional deviations from the plan text:
 - `audit_reporting.DATE` stays 2026-11-26, and the evidence-gap wording in `verification.py` was kept because it is still accurate.
 
 Published: [pull request 31](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/pull/31) was merged after CI passed. The [Hub receipt](reviews/publication-2026-12-06.json) records six documentation-only commits that add `corrections/2026-12-06/`, with matching remote hashes and every predecessor file unchanged. The [deployment receipt](reviews/deployment-2026-12-06.json) shows that both served dashboards match the merge commit byte for byte. As on 2026-12-05, the push-triggered Pages deploy failed transiently and a fresh dispatch of the same commit succeeded. The local citation check found no missing link.
+
+# README format revision, 2026-12-06
+
+Done: the README now follows the specification's README order. The new sections are:
+- motivation, method and novelty;
+- generated highlights with per-study better/worse tables;
+- an X/Twitter summary card and a conference poster;
+- training animations;
+- fixed-order concrete examples with the private witness;
+- a generated run matrix;
+- the run data flow, features, sources and to-do.
+
+Every earlier paragraph, link, figure and command is kept, and the historical run commands are restored. `novelty-es report-all` generates every new number through [`overview.py`](../src/novelty_es/overview.py). No training, resumed training or model inference was run.
+
+Checks:
+- The full test suite passed, including the new [`test_overview.py`](../tests/test_overview.py).
+- A staged regeneration changed only the README and added four figures.
+- The release verifier matched both studies, and the citation check found no missing link.
+- The [review record](reviews/readme-format-review-2026-12-06.md) lists the issues found and fixed.
+
+Hugging Face cards did not change, so nothing was published to the Hub. GitHub Pages content did not change.
