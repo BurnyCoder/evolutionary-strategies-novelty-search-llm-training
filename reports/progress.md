@@ -63,3 +63,5 @@ Checks:
 - The [review record](reviews/readme-format-review-2026-12-06.md) lists the issues found and fixed.
 
 Hugging Face cards did not change, so nothing was published to the Hub. GitHub Pages content did not change.
+
+Follow-up: the README now has a [glossary](../README.md#glossary). Each technical term it uses gets a plain-language and a precise definition, checked against the implementing code and linked to its source. It contains no empirical numbers.

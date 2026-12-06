@@ -14,6 +14,8 @@ This research project tests whether rewarding **correct but different answers** 
 
 ## Highlights
 
+Technical terms are explained in plain words and precisely in the [glossary](#glossary).
+
 <!-- BEGIN GENERATED HIGHLIGHTS -->
 - **Negative: the registered hypothesis was not supported.** On 2048 fresh problems at generation 100, novelty ES (main) scored 7.37% and reward-only ES 7.71%; main − control -0.34 pp [-1.03, +0.34]. The generation-19 pilot gave 1.12% and 1.12% (+0.00 pp [-0.24, +0.24]). Both studies follow one seed pair, since the continuation extends the pilot's arms, and the intervals resample problems, not training seeds.
 - **Positive, with a caveat: both ES arms beat the original model.** Fresh greedy accuracy rose from 0.24% to 7.37% (main) and 7.71% (control); main − original +7.13 pp [+5.96, +8.30]. Part of the gain is format and brevity: the original model hit the 128-token cap on 531 of 2048 fresh responses, the trained arms on 0 (main) and 0 (control).
@@ -165,6 +167,69 @@ Rewarding different correct answers did not measurably help in either run. Both 
 ## For specialists
 
 Neither paired comparison supports H1, and the problem-bootstrap intervals are conditional on one seed pair. The arms share perturbation seeds, so coefficient cosines approximate update-direction cosines. The direct novelty term ‖γN‖ is a small share of each coefficient vector, but the arms' update directions decorrelate once their task scores differ. The arms' coefficient difference is therefore almost entirely induced by their diverging task scores, so with one seed pair the endpoint contrast cannot separate a directed novelty effect from trajectory-to-trajectory variability. Gains over the original model mix arithmetic with a format and brevity shift; the original model often hits the 128-token cap. Subtraction-only templates are rare at the pilot's generation 19 but account for most correct answers of both arms at generation 100. The generated result blocks below give the exact numbers.
+
+## Glossary
+
+Each technical term used in this README, first in plain words, then precisely as this project implements it. Settings such as σ, α, γ, the population size and the token cap are in [`configs/pilot.json`](configs/pilot.json).
+
+**Method**
+
+| Term | In plain words | Precisely, in this project |
+| --- | --- | --- |
+| Evolution strategies (ES) | Try many slightly changed copies of the model and move toward the copies that scored better. | A black-box optimizer that estimates a search direction from the scores of random parameter perturbations, without backpropagation ([Salimans et al.](https://arxiv.org/abs/1703.03864), [ES at Scale](https://arxiv.org/abs/2509.24372)). |
+| Full-weight | Every number in the model may change, not just a small add-on. | Perturbations and updates cover every unique parameter tensor of Qwen2.5-0.5B-Instruct, with tied weights updated once; no adapter such as [LoRA](https://arxiv.org/abs/2106.09685) is used. |
+| Candidate, perturbation, σ | A candidate is one changed copy of the model; σ sets how large the change is. | Candidate *i* uses weights θ + σ ε*ᵢ*, where ε*ᵢ* is standard Gaussian noise with the shape of the weights ([`optimizer.py`](src/novelty_es/optimizer.py)). |
+| Population, generation | The population is the set of copies tried together; a generation is one round of trying them and taking one step. | *N* candidates are scored per generation, and each generation ends with exactly one update. |
+| Update, α, update weight (coefficient) | The model moves toward copies with a positive weight and away from copies with a negative one; α is the step size. | θ ← θ + (α / *N*) Σ*ᵢ* *wᵢ* ε*ᵢ*. The vector of *wᵢ* over the population is the coefficient vector; it is applied without a second normalization. |
+| z-score (standardized task reward) | Rescale the scores so the average is zero and the spread is one; above-average copies get a positive weight. | *zᵢ* = (*rᵢ* − mean *r*) / (population standard deviation of *r* + 10⁻⁸); if every candidate has the same reward, all weights are zero, as in ES at Scale. |
+| Shared seeds | Each random change is rebuilt from a number, so both training runs try exactly the same changes. | ε*ᵢ* is regenerated from an integer seed whose schedule depends only on the run seed and the generation, so the main and control arms share perturbations and prompts. |
+| FP32 master weights, BF16 | A high-precision copy of the weights receives every step, while the model itself runs in a faster, less precise number format. | 32-bit float masters in system RAM are updated; each candidate is rebuilt from them and generates in bfloat16, so rounding error never accumulates across candidates. |
+| Task reward, legality credit | One point for a correct answer, a small credit for a well-formed but wrong one, nothing otherwise. | A response earns 1 if correct, 0.1 if it is a legal expression that misses the target, and 0 otherwise ([`data.py`](src/novelty_es/data.py)). A candidate's task reward is the mean over its rotating prompts and probes. |
+| Embedding | A list of numbers that places texts with similar meaning close together. | Frozen [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) sentence embeddings, normalized to unit length so a dot product is a cosine similarity. |
+| Novelty bonus | Extra reward for a correct answer that looks unlike the correct answers already seen. | For each correct probe answer: 1 minus its highest cosine similarity to that probe's memory and to the other candidates' correct answers in the same generation (1 if there is nothing to compare with, 0 for an incorrect answer). A candidate's bonus is the mean over probes ([`novelty.py`](src/novelty_es/novelty.py), adapted from [ExTra](https://arxiv.org/abs/2606.24994)). |
+| Correctness gate | Only correct answers can earn novelty, so being merely unusual does not pay. | The gate is the verifier's Boolean correctness, not reward > 0, so a legal but wrong answer earns the legality credit but no novelty. |
+| Memory, siblings, seeded insertion | A short list of each probe's recent correct answers; siblings are the other copies in the same round. | A per-probe first-in-first-out buffer of correct-answer embeddings. All candidates are scored against the memory as it stood before the generation, then the generation's correct answers are appended in a seeded random order. |
+| γ (novelty weight) | How much the novelty bonus counts relative to task reward. | The main arm uses *wᵢ* = *zᵢ* + γ *nᵢ*, the control uses *wᵢ* = *zᵢ*; nothing renormalizes the sum, following ExTra's order of normalizing first and adding novelty after. |
+| Rotating prompts, probes | Practice questions that change every round, plus a fixed set of practice questions asked every round. | Each generation, every candidate answers the next batch of shuffled training problems and the same fixed probe problems, which are reserved from that pool ([`schedule.py`](src/novelty_es/schedule.py)). Novelty is measured on probe answers only. Probes are training data, so probe accuracy is not held out. |
+| Arm, condition: main, control, baseline | One recipe, trained or not. | Main: ES with z-scored task reward plus novelty. Control: the same seeds, prompts and settings without novelty. Baseline: the original pretrained model with no updates. |
+| Novelty share (dose) | The fraction of each step that came from the novelty bonus. | ‖γ *n*‖ / ‖*w*‖ for each applied main-arm coefficient vector. Independent Gaussian directions are nearly orthogonal in high dimension, so coefficient norms approximate parameter-space norms ([`analysis.py`](src/novelty_es/analysis.py)). |
+| Update cosine, run-to-run divergence | How similar the two runs' steps are; once two runs differ, they drift apart for reasons unrelated to the recipe. | The cosine between the arms' coefficient vectors over shared seeds. After the first differing update, the arms evaluate different weights, so their task scores and coefficients diverge. |
+
+**Data and evaluation**
+
+| Term | In plain words | Precisely, in this project |
+| --- | --- | --- |
+| Countdown-style problem | Combine the given numbers with +, −, × and ÷ to reach a target. | A synthetic variant of the [Countdown numbers problem](https://people.cs.nott.ac.uk/pszgmh/countdown.pdf): three or four integers (five in the hard set), each used exactly once, with exact rational arithmetic. |
+| Witness (reference solution) | One known solution kept by the generator, proving the problem can be solved. | The generator derives the target from a sampled expression tree over the numbers and stores that tree as `witness`; the model never sees it, and any other legal expression that reaches the target also counts. |
+| Legal expression | A well-formed answer that uses exactly the given numbers, right or wrong. | It parses under the restricted grammar (digits, + − * /, parentheses), contains each supplied number exactly once, evaluates without division by zero, and the response holds at most one answer block. |
+| Held-out; test, fresh and hard sets | Questions never used in training, used only for grading. | Splits share no number multiset. Test is the pilot's primary set, fresh is a new set generated for the continuation and disjoint from every earlier split, and hard holds five-number problems. |
+| Greedy and sampled decoding | Greedy always picks the most likely next word; sampled draws words at random by the model's probabilities. | Greedy decoding gives the primary accuracy. Sampled decoding, at the configured temperature and top-p, draws several answers per problem on a subset of the original test set, for pass@k. |
+| pass@k | The chance that at least one of *k* tries is right. | The unbiased estimator 1 − C(*n* − *c*, *k*) / C(*n*, *k*) from *n* samples with *c* correct, averaged over problems ([Chen et al.](https://arxiv.org/abs/2107.03374)). |
+| Token cap | The maximum answer length; longer answers are cut off. | Generation stops at `max_new_tokens`; a response cut off there usually contains no legal answer. |
+| Subtraction-only template | An answer pattern that only subtracts, such as a − (b − c). | A post-hoc label for expressions whose canonical tree contains only subtraction. An exhaustive search finds which problems such an expression can solve at all. |
+| Balanced-tag reading | A stricter grading that rejects answers with a stray answer tag. | The historical grader accepted exactly one `<answer>…</answer>` match even next to an extra delimiter. The audit regrades with one balanced tag pair required and reports every difference. |
+
+**Statistics and protocol**
+
+| Term | In plain words | Precisely, in this project |
+| --- | --- | --- |
+| Preregistration, H1, primary endpoint | Writing down the hypothesis, the main measurement and the analysis before any results exist. | H1 predicts that main minus control held-out greedy accuracy of the final checkpoint is positive; a difference at or below zero falsifies it ([preregistration](reports/preregistration.md)). |
+| Paired problem bootstrap, 95% interval, pp | Re-draw the test problems many times to see how much the score difference could vary. pp (percentage points) is the plain difference between two percentages. | Problems are resampled with replacement, keeping each problem's outcomes for both conditions together; the interval runs from the 2.5th to the 97.5th percentile of the resampled mean differences ([`analysis.py`](src/novelty_es/analysis.py), [bootstrap](https://en.wikipedia.org/wiki/Bootstrapping_%28statistics%29)). |
+| No detectable difference | The data cannot tell the two apart. | The 95% interval of the paired difference includes zero. This is not evidence that the two are equal. |
+| Conditional on one training seed | The intervals capture luck in which problems were drawn, not luck in training. | Each arm was trained once. Training again with new seeds could give different models, and that variation is not in the intervals. |
+| Exact McNemar test | A test that looks only at problems where exactly one of two models was right. | A two-sided exact binomial test on the discordant pairs of paired correct/incorrect outcomes ([McNemar](https://doi.org/10.1007/BF02295996)); reported post hoc. |
+| Post hoc | An analysis chosen after seeing the data. | Not in the preregistration; reported as descriptive, not as a test of H1. |
+| Baseline, control, ablation, placebo | Baseline: the starting point. Control: identical except for the tested ingredient. Ablation: remove one part to see its effect. Placebo: a fake version of the ingredient. | Here the baseline is the original model and the control is reward-only ES. No ablation or placebo has run; a placebo would shuffle novelty values across candidates. |
+| Amendment A, centered ranks | A dated change to the registered recipe, made before training began. | It replaced centered-rank weights (rewards turned into ranks spread from −0.5 to 0.5, as in Salimans et al.) with z-scored task reward plus raw novelty, to follow ES at Scale and ExTra ([amendment](reports/preregistration.md#amendment-a-source-aligned-weighting-before-either-trained-condition)). |
+| Calibration | Timing a few candidates to decide how many rounds fit in the time budget. | Measures candidate, update and checkpoint seconds, then freezes one common generation count for both arms ([`schedule.py`](src/novelty_es/schedule.py)). |
+
+**Reproducibility**
+
+| Term | In plain words | Precisely, in this project |
+| --- | --- | --- |
+| Atomic checkpoint, resumable run | Each save is all-or-nothing, so a crash never leaves a half-written file, and a stopped run continues where it left off. | Files are written to a temporary path, flushed with `fsync`, then moved into place with [`os.replace`](https://docs.python.org/3.12/library/os.html#os.replace). Checkpoints hold the masters, the memory, RNG states, the prompt cursor and the absolute deadline ([`runtime.py`](src/novelty_es/runtime.py)). |
+| Optimizer replay, bitwise, negative controls | Recompute training from the logged steps and check that the result matches the saved model exactly, bit for bit. | Every recorded seed and coefficient is re-applied to the pinned base weights and compared with each saved FP32 master. Deliberately wrong inputs (swapped arm coefficients, a wrong seed, a change of one unit in the last place of one weight) must fail to match ([replay record](reports/reviews/optimizer-replay-2026-12-05.json)). |
+| Pinned revision, SHA-256 manifest | Exact versions and fingerprints that show nothing changed. | Models are fixed by Hugging Face commit hash, and dataset files are checked against the SHA-256 hashes in the [data manifest](data/manifest.json). |
 
 ## Detailed results
 
