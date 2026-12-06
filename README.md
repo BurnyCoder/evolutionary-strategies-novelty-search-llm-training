@@ -2,11 +2,11 @@
 
 This research project tests whether rewarding **correct but different answers** helps evolution strategies fine-tune a language model. It combines an adapted [ExTra](https://arxiv.org/abs/2606.24994) response-memory mechanism with full-weight optimization inspired by [ES at Scale](https://arxiv.org/abs/2509.24372). Each candidate is a small Gaussian perturbation of every unique model parameter; exact arithmetic grades its Countdown answers, and a frozen embedding model measures novelty among correct answers. The combination is an adaptation, not a reproduction of either paper.
 
-**Motivation.** [ES at Scale](https://arxiv.org/abs/2509.24372) fine-tunes every weight of a language model with evolution strategies (ES), including on Countdown arithmetic. [ExTra](https://arxiv.org/abs/2606.24994) adds an exploration bonus to policy-gradient training of language models: a correct response earns more when its embedding lies far from earlier correct responses. [Novelty-seeking ES](https://arxiv.org/abs/1712.06560) used behavioural novelty to help ES explore in control tasks. This project asks whether ExTra's correctness-gated response bonus also helps full-weight ES on a language task.
+**Motivation.** [ES at Scale](https://arxiv.org/abs/2509.24372) fine-tunes every weight of a language model with evolution strategies (ES), including on Countdown arithmetic. [ExTra](https://arxiv.org/abs/2606.24994) adds an exploration bonus to policy-gradient training of language models: a correct response earns more when its embedding lies far from earlier and sibling correct responses. [Novelty-seeking ES](https://arxiv.org/abs/1712.06560) used behavioural novelty to help ES explore in control tasks. This project asks whether ExTra's correctness-gated response bonus also helps full-weight ES on a language task.
 
-**How it works.** Each generation, ES samples a population of seeded Gaussian perturbations of all weights of [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct). Every candidate answers the same arithmetic prompts, an exact verifier grades the answers, and task rewards are z-scored across the population. The main arm adds a bonus for correct probe answers whose [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) embeddings lie far from remembered correct answers; the matched control uses task reward alone. The update moves the FP32 master weights along the reward-weighted perturbations. Final checkpoints are compared on held-out problems with each other and with the original model.
+**How it works.** Each generation, ES samples a population of seeded Gaussian perturbations of all weights of [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct). Every candidate answers the same arithmetic prompts, an exact verifier grades the answers, and task rewards are z-scored across the population. The main arm adds a bonus for correct probe answers whose [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) embeddings lie far from correct answers held in memory or given by other candidates; the matched control uses task reward alone. The update moves the FP32 master weights along the reward-weighted perturbations. Final checkpoints are compared on held-out problems with each other and with the original model.
 
-**What is new.** Among the works in the [literature audit](docs/literature.md), none adds an explicit response-novelty bonus inside full-weight ES for a language model. [Beyond the Best Guess](https://arxiv.org/abs/2608.12679) studies full-weight ES and solution coverage without a novelty reward, and novelty-seeking ES targets control policies. This study pairs the novelty arm with a reward-only ES control that shares perturbation seeds and prompts, preregisters the endpoint, and publishes every response, coefficient and checkpoint.
+**What is new.** Among the works in the [literature audit](docs/literature.md), none adds an explicit response-novelty bonus inside full-weight ES for a language model. [Beyond the Best Guess](https://arxiv.org/abs/2608.12679) studies full-weight ES and solution coverage without a novelty reward, and novelty-seeking ES targets control policies. This study pairs the novelty arm with a reward-only ES control that shares perturbation seeds and prompts, preregisters the endpoint, and publishes its generation traces, raw evaluations, update coefficients and final checkpoints.
 
 **Features:** resumable full-weight ES on one 8 GB laptop GPU, a correctness-gated novelty memory, an exact non-executing arithmetic verifier, paired bootstrap analysis, a read-only live dashboard, one command that regenerates every table, figure, paper, model card and website, and independent audits that replay the optimizer bit for bit. **Technologies:** Python 3.12, uv, PyTorch, Transformers, Sentence Transformers, NumPy, Matplotlib, ReportLab, the Hugging Face Hub and GitHub Pages.
 
@@ -15,6 +15,40 @@ This research project tests whether rewarding **correct but different answers** 
 ## Highlights
 
 <!-- BEGIN GENERATED HIGHLIGHTS -->
+- **Negative: the registered hypothesis was not supported.** On 2048 fresh problems at generation 100, novelty ES (main) scored 7.37% and reward-only ES 7.71%; main − control -0.34 pp [-1.03, +0.34]. The generation-19 pilot gave 1.12% and 1.12% (+0.00 pp [-0.24, +0.24]). Both studies follow one seed pair, since the continuation extends the pilot's arms, and the intervals resample problems, not training seeds.
+- **Positive, with a caveat: both ES arms beat the original model.** Fresh greedy accuracy rose from 0.24% to 7.37% (main) and 7.71% (control); main − original +7.13 pp [+5.96, +8.30]. Part of the gain is format and brevity: the original model hit the 128-token cap on 531 of 2048 fresh responses, the trained arms on 0 (main) and 0 (control).
+- **Negative: training converged on one answer pattern.** At generation 100, 144 of 151 correct main answers and 150 of 158 correct control answers use only subtraction. At generation 19 the counts were 1 of 23 and 1 of 23. On fresh problems without a subtraction-only solution, accuracy is 0.23% (main) and 0.08% (control).
+- **Negative: harder five-number problems stay near zero.** Hard greedy accuracy at generation 100 is 0.10% (original), 0.88% (control), 0.39% (main).
+- **Negative: the novelty term barely entered the update.** It supplied on average 0.28% (maximum 1.32%) of the norm of each applied main-arm coefficient vector in the continuation, and 0.18% in the pilot. With one seed pair, the endpoint contrast cannot separate a novelty effect from run-to-run divergence.
+- **Positive: the training record replays bit for bit.** Re-applying every recorded update to the pinned base weights reproduced 4 of 4 saved final FP32 masters and 2 of 2 intermediate checkpoints; 6 of 6 negative controls failed to match, as they should.
+
+**Generation-100 continuation, fresh set: where novelty ES is better or worse than the baseline and the control**
+
+| Metric | Original (baseline) | Reward-only ES (control) | Novelty ES (main) | Main − control | Main − original |
+| --- | --- | --- | --- | --- | --- |
+| Fresh greedy accuracy (primary, 2048 problems) | 0.24% | 7.71% | 7.37% | -0.34 pp [-1.03, +0.34]: no detectable difference | +7.13 pp [+5.96, +8.30]: higher |
+| Hard (five-number) greedy accuracy | 0.10% | 0.88% | 0.39% | -0.49 pp, no interval | +0.29 pp, no interval |
+| Original-test pass@1, sampled | 0.12% | 2.47% | 2.27% | -0.20 pp, no interval | +2.15 pp, no interval |
+| Original-test pass@8, sampled | 0.89% | 11.95% | 10.66% | -1.28 pp, no interval | +9.78 pp, no interval |
+| Legal expressions, fresh | 29.74% | 95.85% | 95.75% | -0.10 pp, no interval | +66.02 pp, no interval |
+| Responses hitting the token cap, fresh | 531 of 2048 | 0 of 2048 | 0 of 2048 | — | — |
+| Correct answers that use only subtraction | 0 of 5 | 150 of 158 | 144 of 151 | — | — |
+| Training-probe accuracy (training data, not held out) | 0.00% | 18.75% | 18.75% | +0.00 pp, no interval | +18.75 pp, no interval |
+
+**Generation-19 pilot, test set: where novelty ES is better or worse than the baseline and the control**
+
+| Metric | Original (baseline) | Reward-only ES (control) | Novelty ES (main) | Main − control | Main − original |
+| --- | --- | --- | --- | --- | --- |
+| Test greedy accuracy (primary, 2048 problems) | 0.29% | 1.12% | 1.12% | +0.00 pp [-0.24, +0.24]: no detectable difference | +0.83 pp [+0.44, +1.27]: higher |
+| Hard (five-number) greedy accuracy | 0.10% | 0.10% | 0.00% | -0.10 pp, no interval | -0.10 pp, no interval |
+| Original-test pass@1, sampled | 0.12% | 0.22% | 0.27% | +0.05 pp, no interval | +0.15 pp, no interval |
+| Original-test pass@8, sampled | 0.89% | 1.67% | 2.06% | +0.39 pp, no interval | +1.17 pp, no interval |
+| Legal expressions, test | 29.30% | 79.79% | 76.12% | -3.66 pp, no interval | +46.83 pp, no interval |
+| Responses hitting the token cap, test | 529 of 2048 | 0 of 2048 | 0 of 2048 | — | — |
+| Correct answers that use only subtraction | 0 of 6 | 1 of 23 | 1 of 23 | — | — |
+| Training-probe accuracy (training data, not held out) | 0.00% | 0.00% | 0.00% | +0.00 pp, no interval | +0.00 pp, no interval |
+
+Paired entries are problem-bootstrap 95% intervals conditional on one training seed. Entries marked "no interval" are descriptive. In the continuation, the original model's hard, probe and sampled results are reused from the pilot. No ablation, random-control or seed-sensitivity run has been executed; see the run matrix.
 <!-- END GENERATED HIGHLIGHTS -->
 
 The [independent scientific audit](reports/reviews/scientific-audit-2026-11-26.md) traces both primary comparisons to saved responses. Neither observed comparison favors novelty. The historical grader awarded some training rewards to responses with an extra answer delimiter. The audit quantifies the discrepancy and the uncertainty about training under a stricter rule. A later [NeurIPS-style review](reports/reviews/neurips-review-2026-12-05.md) re-derives every headline number without the project's own code. It also replays the recorded optimizer updates on the GPU and measures how much the novelty term actually changed training.
@@ -88,6 +122,40 @@ flowchart LR
 ## Concrete examples: inputs, outputs and ground truth
 
 <!-- BEGIN GENERATED EXAMPLES -->
+The first 8 problems of each evaluation set, in their fixed file order, not chosen by outcome. The reference solution is the generator's private witness; any expression that uses each number once and reaches the target counts as correct. Values are computed exactly by the project's verifier. Every condition receives the same prompt; the first one reads:
+
+```text
+Use the numbers [44, 7, 29] exactly once each to make 80. You may use +, -, *, / and parentheses. Do not use other numbers or operations. Return only <answer>expression</answer>.
+```
+
+**Generation-100 continuation, fresh set.** Correct here: Original (baseline) 0 of 8, Reward-only ES (control) 1 of 8, Novelty ES (main) 1 of 8.
+
+| # | Numbers → target | Reference solution | Original (baseline) | Reward-only ES (control) | Novelty ES (main) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [44, 7, 29] → 80 | `((7+29)+44)` | ✗ no legal answer: `(44 * (7 - 29)) / 44` | `44 - (7 - 29)` = 66 ✗ wrong | `44 - (7 - 29)` = 66 ✗ wrong |
+| 2 | [26, 41, 14, 3] → 496 | `((41*14)-(26*3))` | ✗ no legal answer: `<answer>26 * (41 - 14) / 3 = 496</answer…` | `26 - (41 - 14 - 3)` = 2 ✗ wrong | `26 - (41 - 14) * 3` = -55 ✗ wrong |
+| 3 | [46, 30, 38] → 54 | `(38-(30-46))` | ✗ no legal answer: `(38 * (30 - 46)) / 3` | `46 - (30 - 38)` = 54 ✓ correct | `46 - (30 - 38)` = 54 ✓ correct |
+| 4 | [9, 27, 4, 38] → 78 | `((27+9)+(4+38))` | ✗ no legal answer; hit the 128-token cap: `To solve this problem, we need to find a…` | ✗ no legal answer: `<answer>9 - (27 - 38)</answer>` | ✗ no legal answer: `<answer>9 - (27 - 38)</answer>` |
+| 5 | [39, 10, 38] → 11 | `(10+(39-38))` | `(39 - 10) * 38` = 1102 ✗ wrong | `39 - (10 - 38)` = 67 ✗ wrong | `39 - (10 - 38)` = 67 ✗ wrong |
+| 6 | [19, 16, 50, 2] → 558 | `((50-19)*(16+2))` | ✗ no legal answer: `<answer>19 * (16 - 50) / 2 = 558</answer…` | `19 - (16 - 50) - 2` = 51 ✗ wrong | `19 - (16 - 50) * 2` = 87 ✗ wrong |
+| 7 | [19, 38, 3] → 19 | `((38+19)/3)` | ✗ no legal answer: `(3 * (19 - 3)) / 2` | ✗ no legal answer: `<answer>19 - (38 - 19)</answer>` | `19 - (38 - 3)` = -16 ✗ wrong |
+| 8 | [34, 48, 23, 2] → 107 | `(((2+48)+34)+23)` | `(48 - 34) * 2 * 23` = 644 ✗ wrong | `34 - (48 - 23 - 2)` = 11 ✗ wrong | `34 - (48 - 23 - 2)` = 11 ✗ wrong |
+
+<details>
+<summary>Generation-19 pilot, test set. Correct here: Original (baseline) 0 of 8, Reward-only ES (control) 0 of 8, Novelty ES (main) 0 of 8.</summary>
+
+| # | Numbers → target | Reference solution | Original (baseline) | Reward-only ES (control) | Novelty ES (main) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [49, 11, 13] → 73 | `((13+11)+49)` | `49 * (11 - 13)` = -98 ✗ wrong | ✗ no legal answer: `<answer> (49 - 11) * (11 + 13) </answer>` | `(13 - 49) * 11` = -396 ✗ wrong |
+| 2 | [21, 3, 42, 2] → 68 | `((2+21)+(3+42))` | ✗ no legal answer: `<answer>2 * (3 - 2) + 42 = 68</answer>` | `(2 * (3 - 21)) + 42` = 6 ✗ wrong | `(2 * (3 - 21)) + 42` = 6 ✗ wrong |
+| 3 | [28, 47, 11] → 355 | `(47+(28*11))` | ✗ no legal answer: `(28 * (47 - 11)) / 3` | `(28 - (47 * 11))` = -489 ✗ wrong | `(28 - (47 * 11))` = -489 ✗ wrong |
+| 4 | [48, 34, 24, 30] → 40 | `((30-48)+(34+24))` | `(30 * (48 - 34)) / 24` = 35/2 ✗ wrong | ✗ no legal answer: `<answer> (30 - 34) * 48 </answer>` | `(30 - 48) * 34 / 24` = -51/2 ✗ wrong |
+| 5 | [45, 15, 23] → 83 | `(23+(15+45))` | ✗ no legal answer: `(23 * (15 - 45)) / 15` | `(45 - 15) * 23` = 690 ✗ wrong | `(45 - 15) * 23` = 690 ✗ wrong |
+| 6 | [32, 10, 36, 40] → 360 | `(10*(40+(32-36)))` | `(36 * (10 - 32)) / 40` = -99/5 ✗ wrong | `(32 * (10 - 36) / 40)` = -104/5 ✗ wrong | `(36 * (40 - 32) / 10)` = 144/5 ✗ wrong |
+| 7 | [33, 6, 43] → 82 | `(43+(6+33))` | ✗ no legal answer: `<answer>82 = (33 * 43 - 6) / 1</answer>` | `(33 - 6) * 43` = 1161 ✗ wrong | `(33 - 6) * 43` = 1161 ✗ wrong |
+| 8 | [40, 9, 23, 18] → 463 | `(9+((23*18)+40))` | ✗ no legal answer; hit the 128-token cap: `To solve this problem, we need to find a…` | `(40 - (9 + 23) * 18)` = -536 ✗ wrong | `(18 - 9) * 40 + 23` = 383 ✗ wrong |
+
+</details>
 <!-- END GENERATED EXAMPLES -->
 
 ## In plain terms
@@ -155,6 +223,19 @@ The [longer-training results](https://burnycoder.github.io/evolutionary-strategi
 The run matrix lists every executed run and the planned ones. Values come from the frozen configurations and the result summaries.
 
 <!-- BEGIN GENERATED RUN MATRIX -->
+| Run | Study | Starting weights | Update weight per candidate | Generations | ES settings | Primary evaluation | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Original (baseline) | both | Qwen/Qwen2.5-0.5B-Instruct @ `7ae5576`, pretrained | no task updates | 0 | — | test, 2048 problems; fresh, 2048 problems | complete |
+| Novelty ES (main), seed 0 | pilot | original weights | z-scored task reward + γ × correct-only novelty | 0 → 19 | N=30, σ=0.001, α=0.0005, 32 rotating + 16 probe prompts, γ=1.0, memory 6 per probe | test, 2048 problems | complete |
+| Reward-only ES (control), seed 0 | pilot | original weights | z-scored task reward | 0 → 19 | N=30, σ=0.001, α=0.0005, 32 rotating + 16 probe prompts | test, 2048 problems | complete |
+| Novelty ES (main), seed 0 | continuation | pilot main at generation 19 | z-scored task reward + γ × correct-only novelty | 19 → 100 | N=30, σ=0.001, α=0.0005, 32 rotating + 16 probe prompts, γ=1.0, memory 6 per probe | fresh, 2048 problems | complete |
+| Reward-only ES (control), seed 0 | continuation | pilot control at generation 19 | z-scored task reward | 19 → 100 | N=30, σ=0.001, α=0.0005, 32 rotating + 16 probe prompts | fresh, 2048 problems | complete via the registered recovery after an OS interruption |
+| Placebo novelty | planned | — | z-scored task reward + γ × shuffled novelty values | — | — | to be registered | not started; needs a new registration |
+| Material novelty dose | planned | — | larger registered γ or a per-probe bonus | — | — | to be registered | not started; needs a new registration |
+| More seed pairs | planned | — | main and control with new seeds | — | — | to be registered | not started; needs a new registration |
+| No-legality-credit ablation | planned | — | task reward without the legality credit | — | — | to be registered | not started; needs a new registration |
+| Stronger untrained baselines | planned | — | longer token budget or a reasoning prompt; no updates | — | — | to be registered | not started; needs a new registration |
+| Byte-level TinyStories scratch study | planned | — | separate study, frozen before it runs | — | — | to be registered | not started; needs a new registration |
 <!-- END GENERATED RUN MATRIX -->
 
 The baseline is the original model and the control is reward-only ES. No ablation, random control or seed-sensitivity run has been executed. Each planned run needs its own preregistration, frozen before any of its results exist ([roadmap](docs/roadmap.md), [plan](reports/plan.md)).
