@@ -2,7 +2,7 @@
 
 These commands use existing evidence only. They perform no training, resumed training or new model evaluation. Both historical allowances have expired. The [continuation registration](../reports/preregistration-continuation.md), [recovery registration](../reports/preregistration-recovery.md) and original configuration/deadlines remain unchanged.
 
-The original attempt stopped during control training. Recovery retained the completed main model and continued the unfinished control under a separately registered allowance. The old attempt remains incomplete under its own deadline. The [generated report](../reports/experiment-continuation-seed0-gen100.md) and [independent scientific audit](../reports/reviews/scientific-audit-2026-11-26.md) link the evidence for both outcomes.
+The original attempt stopped during control training ([interrupted record](../reports/experiment-continuation-interrupted.md)). Recovery retained the completed main model and continued the unfinished control under a separately registered allowance. The old attempt remains incomplete under its own deadline. The [generated report](../reports/experiment-continuation-seed0-gen100.md), [independent scientific audit](../reports/reviews/scientific-audit-2026-11-26.md), and [independent CPU fact-check](../reports/reviews/independent-audit-2026-12-06.md) link the evidence for both outcomes.
 
 ## Restore immutable releases
 
@@ -41,6 +41,9 @@ uv run python scripts/check_embedding_inputs.py --pilot-dir $pilot --continuatio
 uv run python scripts/audit_upstream.py --output "$checks/source-conformance.json"
 uv run novelty-es report-all --pilot-dir $pilot --continuation-dir $recovered --audit-evidence "$checks/registered-rule-evidence.json" --output-root "$checks/release"
 uv run python scripts/verify_scientific_release.py --pilot-dir $pilot --continuation-dir $recovered --verification "$checks/verification/verification.json" --release-dir "$checks/release" --output "$checks/presentations.json"
+# Independent zero-import CPU-only recomputation & 4-model FP32/BF16 tensor check (2026-12-06):
+$env:CUDA_VISIBLE_DEVICES = ''
+uv run python scripts/independent_cpu_audit.py --pilot-dir $pilot --continuation-dir $recovered --output reports/reviews/independent-audit-2026-12-06.json
 ```
 
 For the embedding-length calculation, install the pinned MiniLM tokenizer and sentence configuration in the local Hub cache if needed. Only text assets are required. The dated [review](../reports/reviews/scientific-audit-2026-11-26.md) links the row-level evidence and claim map.

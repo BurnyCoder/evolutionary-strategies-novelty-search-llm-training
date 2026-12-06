@@ -1,10 +1,10 @@
 # pilot experiment
 
-Libor "Burny" Burian · 2026-12-06
+Libor "Burny" Burian · Hypercurious Lab · burian.lib@gmail.com · 2026-12-06
 
-The historical scorer accepted one complete answer block even when an extra delimiter appeared. Applying the balanced-tag reading to the saved training responses changes 9 novelty-arm and 11 control-arm rewards in this training stage, including 0 changes to fixed-probe novelty eligibility. On the saved final outputs the balanced-tag difference is +0.000 percentage points (paired 95% interval -0.244 to +0.244). The novelty checkpoint alone solved 3 problems and the control alone solved 3. The post-hoc two-sided exact McNemar p-value is 1. Both decoding paths inherit a repetition penalty of 1.1. The measured checkpoints reflect the historical rewards. The outcomes of training with balanced tags are unknown. [Independent scientific audit and row-level evidence](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/scientific-audit-2026-11-26.md). [Independent review, 2026-12-05](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/neurips-review-2026-12-05.md). [Immutable raw measurements](https://huggingface.co/datasets/BurnyCoder/novelty-es-pilot-artifacts/tree/949e2dcb385bc2b7088c40444ef879b76596317d). [Pinned decoding defaults](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/7ae557604adf67be50417f59c2c2f167def9a775/generation_config.json).
+The historical scorer accepted one complete answer block even when an extra delimiter appeared. Applying the balanced-tag reading to the saved training responses changes 9 novelty-arm and 11 control-arm rewards in this training stage (generations 1–19), including 0 changes to fixed-probe novelty eligibility. On the saved final outputs the balanced-tag difference is +0.000 percentage points (paired 95% interval -0.244 to +0.244). The novelty checkpoint alone solved 3 problems and the control alone solved 3. The post-hoc two-sided exact McNemar p-value is 1. Both decoding paths inherit a repetition penalty of 1.1. The measured checkpoints reflect the historical rewards. The outcomes of training with balanced tags are unknown. [Independent scientific audit and row-level evidence](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/scientific-audit-2026-11-26.md). [Independent review, 2026-12-05](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/neurips-review-2026-12-05.md). [Independent CPU audit, 2026-12-06](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/independent-audit-2026-12-06.md). [Immutable raw measurements](https://huggingface.co/datasets/BurnyCoder/novelty-es-pilot-artifacts/tree/949e2dcb385bc2b7088c40444ef879b76596317d). [Pinned decoding defaults](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/7ae557604adf67be50417f59c2c2f167def9a775/generation_config.json).
 
-Accuracy columns use one greedy response per problem. Hard is the five-number split. pass@1, pass@8 and sampled diversity always use the fixed original-test subset, including in the continuation. Probes are training examples. Stored evaluation tokens include reused original-model outcomes; parent fresh evaluations are separate from the three-condition diagnostic table. Training tokens are cumulative committed-candidate tokens. Phase wall hours include overhead; for the continuation they cover added work only, and control time excludes offline downtime and the unknown unlogged outage tail. These are not GPU compute-hour measurements. MiniLM receives complete response strings but truncates at its [pinned 256 WordPiece-token limit](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json). The historical verifier accepts restricted [Python expression syntax](https://docs.python.org/3.12/reference/expressions.html), either bare or in one complete answer block. It can ignore surrounding prose and extra unmatched delimiters. Problem uncertainty conditional on one training seed; excludes seed variability.
+Accuracy columns use one greedy response per problem. Hard is the five-number split. pass@1, pass@8 and sampled diversity ([Chen et al., 2021](https://arxiv.org/abs/2107.03374)) always use the fixed original-test subset, not a separate benchmark. Probes are training examples. Training tokens are committed-candidate tokens; stored evaluation tokens cover persisted evaluation rows. Phase wall hours include checkpointing and overhead, not isolated GPU compute-hour measurements. MiniLM receives complete response strings but truncates at its [pinned 256 WordPiece-token limit](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json). The historical verifier accepts restricted [Python expression syntax](https://docs.python.org/3.12/reference/expressions.html), either bare or in one complete answer block. It can ignore surrounding prose and extra unmatched delimiters. Problem uncertainty conditional on one training seed; excludes seed variability.
 
 The directional improvement hypothesis was not supported in this seed: main accuracy did not exceed reward-only ES. The paired interval includes zero, so this does not establish a performance difference.
 
@@ -12,7 +12,7 @@ Paired difference: 0.000 percentage points; 95% interval [-0.244, 0.244]; 2048 p
 
 Problem uncertainty conditional on one training seed; excludes seed variability.
 
-Both trained checkpoints score higher than the original model on this set. That contrast mixes arithmetic gains with learning the short answer format, since the original often reaches the token cap. The main-versus-control comparison is the registered test of added novelty, but with one seed pair and the small applied novelty term measured below it cannot settle whether novelty helps. Both also produce more legal expressions on the three/four-number test problems. Legality alone does not mean the target was reached. Both have lower expression validity on the five-number test problems than the original model, so the validity improvement does not transfer uniformly.
+Both trained checkpoints score higher than the original model on this set. That contrast mixes arithmetic gains with learning the short answer format, since the original often reaches the token cap. The main-versus-control comparison is the registered test of added novelty, but with one seed pair and the small applied novelty term measured in the dose check it cannot settle whether novelty helps. Both also produce more legal expressions on the three/four-number test problems. Legality alone does not mean the target was reached. Both have lower expression validity on the five-number hard problems than the original model, so the validity improvement does not transfer uniformly.
 
 Percentile bootstrap intervals can collapse at observed boundaries or when paired outcomes are identical. A zero-width interval does not prove zero population error or equivalence on unseen problems.
 
@@ -30,7 +30,7 @@ original: greedy problems test 2048/2048, hard 1024/1024, probes 16/16; sampled 
 | main - original (secondary) | 0.830 | [0.438, 1.270] | 2048 |
 | reward_only - original (secondary) | 0.830 | [0.391, 1.270] | 2048 |
 
-All comparisons other than the final main-minus-control primary endpoint are descriptive secondary estimates with unadjusted intervals.
+All comparisons other than the final main-minus-control primary endpoint are descriptive secondary estimates with unadjusted intervals. Paired intervals use percentile problem bootstrapping ([bootstrap](https://en.wikipedia.org/wiki/Bootstrapping_%28statistics%29)); post-hoc paired sensitivity uses an exact two-sided McNemar test ([McNemar, 1947](https://doi.org/10.1007/BF02295996); [Fay & Lumbard, 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC9447366/)). Plain-language and technical definitions appear in the [README glossary](../README.md#glossary).
 
 ![Accuracy](figures/accuracy.png)
 
@@ -48,9 +48,9 @@ Train tokens count only candidates in committed generations; evaluation tokens c
 
 ## Novelty intervention diagnostic
 
-Descriptive diagnostic: compare the main arm's Z(Q) + 1.0 N with Z(Q) on its recorded populations. The control computes novelty but applies coefficient zero, so its novelty-induced weight changes are zero. This local comparison does not simulate the counterfactual training trajectory. main: positive novelty in 15 of 570 candidates; changed update weights in 9 of 19 generations (14 candidate weights). reward_only: positive novelty in 13 of 570 candidates; changed update weights in 0 of 19 generations (0 candidate weights). Post-hoc dose check: the novelty term supplied on average 0.18% (maximum 1.16%) of the norm of each applied main-arm coefficient vector, and the largest per-candidate bonus was 0.0625 in z-score units. A share of 20% of the novelty term's norm was common to all candidates; in ES that shared part carries only 1/N of the novelty term's expected update and otherwise adds variance. Both arms use the same perturbation seeds, so coefficient cosines approximate update-direction cosines. The arms' coefficients first differ at generation 2; their cosine is 0.86 at generation 19 and 0.92 for the cumulative displacement. The direct novelty term is 1.0% of the main-minus-control coefficient difference; the rest comes from different task scores once the trajectories separated. Almost all of the coefficient difference therefore comes from the arms' diverging task scores. One seed pair cannot tell whether that divergence reflects a systematic novelty effect or seed-specific trajectory variability.
+Descriptive diagnostic: compare the main arm's Z(Q) + 1.0 N with Z(Q) on its recorded populations. The control computes novelty but applies coefficient zero, so its novelty-induced weight changes are zero. This local comparison does not simulate the counterfactual training trajectory. main: positive novelty in 15 of 570 candidates (of which 1 had tiny < 1e-5 float32 cosine rounding residue from identical normalized embeddings); changed update weights in 9 of 19 generations (14 candidate weights). reward_only: positive novelty in 13 of 570 candidates; changed update weights in 0 of 19 generations (0 candidate weights). Post-hoc dose check: the novelty term supplied on average 0.18% (maximum 1.16%) of the norm of each applied main-arm coefficient vector, and the largest per-candidate bonus was 0.0625 in z-score units. A share of 20% of the novelty term's norm was common to all candidates; unlike a history-only bonus (where that common mean carries 1/N of the expected update), within-generation sibling comparisons couple candidates so its expectation does not reduce to 1/N, while the uncentered mean still adds perturbation variance. Both arms use the same perturbation seeds, so coefficient cosines approximate update-direction cosines. The arms' coefficients first differ at generation 2; their cosine is 0.86 at generation 19 and 0.92 for the cumulative displacement. The direct novelty norm ‖γN‖ is 1.0% of the main-minus-control coefficient difference norm ‖W_main − W_control‖; the remaining discrepancy reflects diverging task z-scores once the trajectories separated. Almost all of the coefficient difference therefore comes from the arms' diverging task scores. One seed pair cannot tell whether that divergence reflects a systematic novelty effect or seed-specific trajectory variability.
 
-See [analysis notes](analysis-notes.md) for when this descriptive check was added. The dose and divergence decomposition was added by the [2026-12-05 review](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/neurips-review-2026-12-05.md).
+See [analysis notes](analysis-notes.md) for when these descriptive checks were added. Shared-seed coefficient geometry follows high-dimensional Gaussian near-orthogonality ([Vershynin, *High-Dimensional Probability*, 1st ed., Thm. 3.1.1 & Remark 3.2.5](https://www.math.uci.edu/~rvershyn/papers/HDP-book/HDP-1.pdf)). The dose and divergence decomposition was added by the [2026-12-05 review](https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/neurips-review-2026-12-05.md) and audited in the [2026-12-06 independent CPU audit](reviews/independent-audit-2026-12-06.md).
 
 ![Dose and divergence](figures/dynamics.png)
 
@@ -72,13 +72,13 @@ Greedy structure counts equal successful problems, since each problem has one re
 
 ## Method and scope
 
-See the [preregistration](preregistration.md), [configuration](../configs/pilot.json), [data hashes](../data/manifest.json), and [literature audit](../docs/literature.md). This is an adaptation of [ExTra](https://arxiv.org/abs/2606.24994) and [ES at Scale](https://arxiv.org/abs/2509.24372), not a reproduction. The archive gate uses exact correctness; positive legality reward is insufficient. Validation does not choose the final checkpoint. Amendment A replaces combined-reward ranks with population-z-scored task reward plus post-normalization novelty. It was published after calibration and partial original-model evaluation, before either trained condition. The run records describe both pilot arms as starting from original pretrained weights with the amended rule from generation one; generation-zero tensors were not retained. Optimizer replay (2026-12-05): re-applying every recorded coefficient vector with its recorded perturbation seeds to the pinned base weights reproduced 4 of 4 saved final FP32 masters of the two studies, and 2 of 2 intermediate checkpoints, bit for bit; all 6 negative controls (one-ULP change to one initial element, swapped arm coefficients, wrong perturbation seed) failed to match. Generation-zero equality with the pinned weights is therefore inferred from the end states, not observed in a saved snapshot. The replay checks weights only; the historical embedding and archive trajectory remains unavailable.
+See the [preregistration](preregistration.md), [configuration](../configs/pilot.json), [data hashes](../data/manifest.json), [literature audit](../docs/literature.md), [source correspondence](../docs/source-conformance.md), [publication receipt](publication.json), and [publication audit](publication-audit.json). This is an adaptation of [ExTra](https://arxiv.org/abs/2606.24994) and [ES at Scale](https://arxiv.org/abs/2509.24372), not a reproduction; the reward-only control is motivated by [Beyond the Best Guess](https://arxiv.org/abs/2608.12679) alongside earlier control-domain novelty-seeking ES ([Conti et al., 2017](https://arxiv.org/abs/1712.06560)). The synthetic arithmetic task departs from classical Countdown ([Hutton](https://people.cs.nott.ac.uk/pszgmh/countdown.pdf)). Base models: [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) and [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2). The archive gate uses exact correctness; positive legality reward is insufficient. Validation does not choose the final checkpoint. Amendment A replaces combined-reward ranks with population-z-scored task reward plus post-normalization novelty. It was published after calibration and partial original-model evaluation, before either trained condition. The run records describe both pilot arms as starting from original pretrained weights with the amended rule from generation one; generation-zero tensors were not retained. Optimizer replay (2026-12-05): re-applying every recorded coefficient vector with its recorded perturbation seeds to the pinned base weights reproduced 4 of 4 saved final FP32 masters of the two studies, and 2 of 2 intermediate checkpoints, bit for bit; all 6 negative controls (one-ULP change to one initial element, swapped arm coefficients, wrong perturbation seed) failed to match. Generation-zero equality with the pinned weights is therefore inferred from the end states, not observed in a saved snapshot. The replay checks weights only; the historical embedding and archive trajectory remains unavailable. ([replay record](reviews/optimizer-replay-2026-12-05.json))
 
 Qwen/Qwen2.5-0.5B-Instruct: 24 layers, width 896, 14 query heads and 2 key/value heads; 494,032,768 unique parameter elements in 290 tensors. Architecture comes from the exported config; counts come from its safetensors headers. Initialization is checked separately by the optimizer replay.
 
 ## Recorded measurements
 
-All values below come from persisted outcomes. Missing conditions remain missing. Population training accuracy is distinct from unperturbed master validation and held-out test accuracy.
+All values below come from persisted outcomes. Missing conditions remain missing. Population training accuracy is distinct from unperturbed master validation and held-out evaluation accuracy.
 
 ```json
 {
@@ -165,6 +165,7 @@ All values below come from persisted outcomes. Missing conditions remain missing
           "generations_observed": 0,
           "candidates_observed": 0,
           "candidates_positive_novelty": 0,
+          "candidates_tiny_positive_novelty": 0,
           "generations_positive_novelty": 0,
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
@@ -192,6 +193,7 @@ All values below come from persisted outcomes. Missing conditions remain missing
           "generations_observed": 0,
           "candidates_observed": 0,
           "candidates_positive_novelty": 0,
+          "candidates_tiny_positive_novelty": 0,
           "generations_positive_novelty": 0,
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
@@ -300,6 +302,7 @@ All values below come from persisted outcomes. Missing conditions remain missing
           "generations_observed": 19,
           "candidates_observed": 570,
           "candidates_positive_novelty": 15,
+          "candidates_tiny_positive_novelty": 1,
           "generations_positive_novelty": 10,
           "generations_weight_changed": 9,
           "candidates_weight_changed": 14,
@@ -347,6 +350,7 @@ All values below come from persisted outcomes. Missing conditions remain missing
           "generations_observed": 19,
           "candidates_observed": 570,
           "candidates_positive_novelty": 15,
+          "candidates_tiny_positive_novelty": 1,
           "generations_positive_novelty": 10,
           "generations_weight_changed": 9,
           "candidates_weight_changed": 14,
@@ -475,6 +479,7 @@ All values below come from persisted outcomes. Missing conditions remain missing
           "generations_observed": 19,
           "candidates_observed": 570,
           "candidates_positive_novelty": 13,
+          "candidates_tiny_positive_novelty": 0,
           "generations_positive_novelty": 9,
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
@@ -522,6 +527,7 @@ All values below come from persisted outcomes. Missing conditions remain missing
           "generations_observed": 19,
           "candidates_observed": 570,
           "candidates_positive_novelty": 13,
+          "candidates_tiny_positive_novelty": 0,
           "generations_positive_novelty": 9,
           "generations_weight_changed": 0,
           "candidates_weight_changed": 0,
@@ -688,12 +694,13 @@ All values below come from persisted outcomes. Missing conditions remain missing
     }
   ],
   "recovery_audit": {},
+  "historical_audit_fields_note": "Excluded from this reanalysis. See the immutable original releases for historical assertions.",
   "initial_code_revision": "ddcd928c1392fa2eb5beaff5b7b6f192dfa04817",
   "training_code_revision": "9f8d30ef0103e3532ebefeafe7f55b8f8d163a80"
 }
 ```
 
-ExTra's pinned memory helper does not itself filter embedding insertion by correctness (see the linked source correspondence). Explicit Boolean masking and separate score/append operations implement the intended experiment. FP32 master reconstruction avoids repeated BF16 perturbation subtraction. Tests exercise interrupted candidate replay, archive RNG restoration, deadline preservation and exact arithmetic. Hyperparameters are preregistered choices, not claimed optima. Further training requires reviewing this pilot.
+ExTra's pinned memory helper does not itself filter embedding insertion by correctness (see [source correspondence](../docs/source-conformance.md)). Explicit Boolean masking and separate score/append operations implement the intended experiment. FP32 master reconstruction avoids repeated BF16 perturbation subtraction. Tests exercise interrupted candidate replay, archive RNG restoration, deadline preservation and exact arithmetic. Study-specific learnings and deviations: a transient Windows `WinError 5` access lock during original-model sampled evaluation prompted a bounded atomic-replacement retry repair (`runtime.py`), while preserving the failed snapshot for replay verification ([analysis notes](analysis-notes.md)). Calibration finished 0.495 s past its phase boundary, and final Hub checkpoint uploads overran the final-phase allocation by 1492.9 s ([publication audit](publication-audit.json)) while staying inside the absolute deadline. Averaging novelty across 16 fixed probes kept the applied novelty norm to 0.18% of each main update on average (1 of 15 positive-novelty candidates had < 1e-5 float32 cosine rounding residue). Hyperparameters (`N=30`, `σ=0.001`, `α=0.0005`, `γ=1.0`, `memory=6`) follow [ES at Scale Appendix A.1](https://arxiv.org/html/2509.24372v3) and [ExTra Table 7](https://arxiv.org/html/2606.24994v1) as preregistered defaults, not claimed optima. Further training requires reviewing this pilot and preregistering follow-up studies.
 
 ## Limitations
 

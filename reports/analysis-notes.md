@@ -14,7 +14,7 @@ The resource check streams final response events to count recorded generated tok
 
 The report also explains a limitation of the preregistered percentile bootstrap: an empirical distribution with no observed successes, or a paired difference with no discordant outcomes, can produce a zero-width interval. Such an interval does not prove a population success probability of zero or general equivalence. The registered estimator remains unchanged.
 
-These additions are implemented in `analysis.py` and `reporting.py`; the public commit history records their timing. Numerical diagnostics are generated from artifacts by the existing report command.
+These additions are implemented in [`analysis.py`](../src/novelty_es/analysis.py) and [`reporting.py`](../src/novelty_es/reporting.py); the public commit history records their timing. Numerical diagnostics are generated from artifacts by the existing report command.
 
 ## 2026-11-07: Windows atomic-replacement recovery
 
@@ -30,7 +30,7 @@ Model execution was deliberately interrupted during original-model evaluation to
 
 ## Observed GPU evaluation recovery
 
-The failed temporary evaluation file was preserved before resuming. `uv run python scripts/verify_recovery.py` compares it with the committed original-model evaluation, excluding only elapsed batch time. The observed replay preserved the full decoded responses, token IDs, problem/sample identities and verifier fields exactly. Counts and the failed-file hash are generated in `artifacts/pilot/recovery-audit.json`; the source snapshot is `failure-evaluation-uncommitted.json`. Both are included in artifact publication. This is an observed CUDA evaluation replay after the storage failure, distinct from the stand-in model's interrupted-training tests. It does not establish equivalence across arbitrary hardware, package changes or OS restarts.
+The failed temporary evaluation file was preserved before resuming. `uv run python scripts/verify_recovery.py` ([`scripts/verify_recovery.py`](../scripts/verify_recovery.py)) compares it with the committed original-model evaluation, excluding only elapsed batch time. The observed replay preserved the full decoded responses, token IDs, problem/sample identities and verifier fields exactly. Counts and the failed-file hash are generated in [`recovery-audit.json`](https://huggingface.co/datasets/BurnyCoder/novelty-es-pilot-artifacts/blob/949e2dcb385bc2b7088c40444ef879b76596317d/recovery-audit.json); the source snapshot is [`failure-evaluation-uncommitted.json`](https://huggingface.co/datasets/BurnyCoder/novelty-es-pilot-artifacts/blob/949e2dcb385bc2b7088c40444ef879b76596317d/failure-evaluation-uncommitted.json). Both are included in artifact publication. This is an observed CUDA evaluation replay after the storage failure, distinct from the stand-in model's interrupted-training tests. It does not establish equivalence across arbitrary hardware, package changes or OS restarts.
 
 ## Release reporting during main-arm training
 
